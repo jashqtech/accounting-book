@@ -12,75 +12,104 @@ enum UserRole {
   USER
 }
 
-enum AccountType {
-  ASSET
-  LIABILITY
-  EQUITY
-  REVENUE
-  EXPENSE
+enum BalanceType {
+  DR
+  CR
 }
 
 enum TransactionStatus {
-  POSTED
-  DRAFT
-  VOID
+  APPROVED
+  PENDING
+  DELETED
 }
 
-model User {
+model Company {
   id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  passwordHash String
-  role         UserRole      @default(USER)
+  name         String        @unique
   isActive     Boolean       @default(true)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+  users        UserCompany[]
+  accounts     Account[]
   transactions Transaction[]
+
+  @@map("companies")
+}
+
+model User {
+  id                      String        @id @default(cuid())
+  username                String        @unique
+  email                   String        @unique
+  passwordHash            String
+  transactionPasswordHash String?
+  role                    UserRole      @default(USER)
+  isActive                Boolean       @default(true)
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  companies               UserCompany[]
+  transactions            Transaction[]
 
   @@map("users")
 }
 
-model Account {
-  id            String        @id @default(cuid())
-  code          String        @unique
-  name          String
-  type          AccountType
-  description   String?
-  isActive      Boolean       @default(true)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  ledgerEntries LedgerEntry[]
+model UserCompany {
+  userId    String
+  companyId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@id([userId, companyId])
+  @@map("user_companies")
+}
+
+model Account {
+  id                 String        @id @default(cuid())
+  companyId          String
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code               String
+  name               String
+  alias              String?
+  openingDate        DateTime      @default(now())
+  openingBalance     Decimal       @default(0) @db.Decimal(15, 3)
+  openingBalanceType BalanceType   @default(DR)
+  groupName          String        @default("Cash Accounts")
+  commission         Decimal       @default(0) @db.Decimal(15, 3)
+  notes              String?
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  debitTransactions  Transaction[] @relation("DebitAccount")
+  creditTransactions Transaction[] @relation("CreditAccount")
+
+  @@unique([companyId, code])
+  @@index([companyId])
   @@map("accounts")
 }
 
 model Transaction {
-  id          String            @id @default(cuid())
-  date        DateTime          @default(now())
-  reference   String?           @unique
-  description String
-  status      TransactionStatus @default(POSTED)
-  createdById String
-  createdBy   User              @relation(fields: [createdById], references: [id])
-  entries     LedgerEntry[]
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  id               String            @id @default(cuid())
+  companyId        String
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  date             DateTime          @default(now())
+  token            String
+  amount           Decimal           @db.Decimal(15, 3)
+  debitAccountId   String
+  debitAccount     Account           @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  debitRate        Decimal           @default(0) @db.Decimal(15, 3)
+  debitCommission  Decimal           @default(0) @db.Decimal(15, 3)
+  creditAccountId  String
+  creditAccount    Account           @relation("CreditAccount", fields: [creditAccountId], references: [id])
+  creditRate       Decimal           @default(0) @db.Decimal(15, 3)
+  creditCommission Decimal           @default(0) @db.Decimal(15, 3)
+  remarks          String?
+  status           TransactionStatus @default(APPROVED)
+  createdById      String
+  createdBy        User              @relation(fields: [createdById], references: [id])
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
+  @@index([companyId, date])
+  @@index([debitAccountId])
+  @@index([creditAccountId])
   @@map("transactions")
-}
-
-model LedgerEntry {
-  id            String      @id @default(cuid())
-  transactionId String
-  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  accountId     String
-  account       Account     @relation(fields: [accountId], references: [id])
-  debit         Decimal     @default(0) @db.Decimal(15, 2)
-  credit        Decimal     @default(0) @db.Decimal(15, 2)
-  description   String?
-  createdAt     DateTime    @default(now())
-
-  @@index([transactionId])
-  @@index([accountId])
-  @@map("ledger_entries")
 }

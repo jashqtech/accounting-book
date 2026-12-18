@@ -1,0 +1,50 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/auth.guard';
+import type { AuthenticatedRequest } from '../auth/auth.guard';
+import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { UpdateTransactionDto } from './dto/update-transaction.dto';
+import { UpdateTransactionStatusDto } from './dto/update-transaction-status.dto';
+import { TransactionsService } from './transactions.service';
+
+@UseGuards(JwtAuthGuard)
+@Controller('transactions')
+export class TransactionsController {
+  constructor(private readonly transactionsService: TransactionsService) {}
+
+  @Get()
+  findAll(
+    @Query('companyId') companyId: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.transactionsService.findAll(companyId, status, search);
+  }
+
+  @Post()
+  create(@Req() req: AuthenticatedRequest, @Body() dto: CreateTransactionDto) {
+    return this.transactionsService.create(req.user.sub, dto);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateTransactionDto) {
+    return this.transactionsService.update(id, dto);
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateTransactionStatusDto,
+  ) {
+    return this.transactionsService.updateStatus(id, dto.status);
+  }
+}

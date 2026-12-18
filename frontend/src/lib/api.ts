@@ -1,0 +1,217 @@
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+
+export interface Company {
+  id: string;
+  name: string;
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  email: string;
+  role: 'ADMIN' | 'USER';
+  companies: Company[];
+}
+
+export interface AccountOption {
+  id: string;
+  code: string;
+  name: string;
+  alias?: string | null;
+  openingDate?: string;
+  openingBalance?: string;
+  openingBalanceType?: 'DR' | 'CR';
+  groupName: string;
+  commission: string;
+  notes?: string | null;
+  isActive?: boolean;
+  companyId: string;
+}
+
+export interface ManagedUser {
+  id: string;
+  username: string;
+  email: string;
+  role: 'ADMIN' | 'USER';
+  isActive: boolean;
+  companies: Company[];
+  createdAt: string;
+}
+
+export interface LedgerRow {
+  id: string;
+  tranId: string;
+  date: string;
+  particular: string;
+  narration: string;
+  brokerage: number;
+  crAmount: number;
+  drAmount: number;
+  balance: number;
+  balanceType: 'Dr' | 'Cr';
+}
+
+export interface LedgerResponse {
+  account: { id: string; code: string; name: string };
+  openingBalance: { amount: number; type: 'Dr' | 'Cr' };
+  rows: LedgerRow[];
+  totals: {
+    brokerage: number;
+    crAmount: number;
+    drAmount: number;
+    balance: number;
+    balanceType: 'Dr' | 'Cr';
+  };
+}
+
+export type TransactionStatus = 'APPROVED' | 'PENDING' | 'DELETED';
+
+export interface TransactionRecord {
+  id: string;
+  companyId: string;
+  date: string;
+  token: string;
+  amount: string;
+  debitAccountId: string;
+  debitAccount: { id: string; code: string; name: string };
+  debitRate: string;
+  debitCommission: string;
+  creditAccountId: string;
+  creditAccount: { id: string; code: string; name: string };
+  creditRate: string;
+  creditCommission: string;
+  remarks: string | null;
+  status: TransactionStatus;
+  createdBy: { id: string; username: string };
+  createdAt: string;
+}
+
+const TOKEN_KEY = 'accbooks_token';
+const USER_KEY = 'accbooks_user';
+const COMPANY_KEY = 'accbooks_company_id';
+
+export function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser(): AuthUser | null {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredCompanyId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(COMPANY_KEY);
+}
+
+export function setStoredCompanyId(companyId: string) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(COMPANY_KEY, companyId);
+}
+
+export function saveAuthSession(token: string, user: AuthUser) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  const currentCompany = localStorage.getItem(COMPANY_KEY);
+  const validCompany = user.companies.find((c) => c.id === currentCompany);
+  if (validCompany) {
+    localStorage.setItem(COMPANY_KEY, validCompany.id);
+  } else if (user.companies.length > 0) {
+    localStorage.setItem(COMPANY_KEY, user.companies[0].id);
+  }
+}
+
+export function clearAuthSession() {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(COMPANY_KEY);
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = getAuthToken();
+  const headers = new Headers(options.headers);
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (res.status === 401 && typeof window !== 'undefined' && path !== '/auth/login') {
+    clearAuthSession();
+    window.location.href = '/login';
+    throw new Error('Session expired');
+  }
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const errBody = (await res.json()) as { message?: string | string[] };
+      if (Array.isArray(errBody.message)) {
+        message = errBody.message.join(', ');
+      } else if (errBody.message) {
+        message = errBody.message;
+      }
+    } catch {
+      // ignore parse failure
+    }
+    throw new Error(message);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+const indianNumberFormatter = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 3,
+});
+
+const indianIntegerFormatter = new Intl.NumberFormat('en-IN');
+
+export function formatAmount(value: string | number): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  if (Number.isNaN(num)) return '0';
+  return indianNumberFormatter.format(num);
+}
+
+export function parseNumericInput(value: string): number {
+  const cleaned = value.replace(/,/g, '').trim();
+  const num = parseFloat(cleaned);
+  return Number.isNaN(num) ? NaN : num;
+}
+
+export function formatIndianNumberInput(rawValue: string): string {
+  const stripped = rawValue.replace(/[^0-9.]/g, '');
+  if (!stripped) return '';
+
+  const firstDotIndex = stripped.indexOf('.');
+  const hasDot = firstDotIndex !== -1;
+  const intPartRaw = hasDot ? stripped.slice(0, firstDotIndex) : stripped;
+  const decPartRaw = hasDot
+    ? stripped.slice(firstDotIndex + 1).replace(/\./g, '')
+    : '';
+
+  const formattedInt = intPartRaw
+    ? indianIntegerFormatter.format(Number(intPartRaw))
+    : '0';
+
+  return hasDot ? `${formattedInt}.${decPartRaw}` : formattedInt;
+}
