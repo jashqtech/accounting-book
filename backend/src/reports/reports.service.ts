@@ -364,4 +364,91 @@ export class ReportsService {
       },
     };
   }
+
+  async getStocks(companyId: string, currency?: string) {
+    if (!companyId) {
+      throw new BadRequestException('companyId is required');
+    }
+
+    const normalizedCurrency =
+      currency && currency.toUpperCase() !== 'ALL'
+        ? currency.trim().toUpperCase()
+        : undefined;
+
+    const transactions = await this.prisma.transaction.findMany({
+      where: {
+        companyId,
+        status: 'APPROVED',
+        ...(normalizedCurrency ? { currency: normalizedCurrency } : {}),
+      },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    let runningSigned = 0;
+    let totalCr = 0;
+    let totalDr = 0;
+    const rows: Array<{
+      id: string;
+      tranId: string;
+      date: string;
+      particular: string;
+      narration: string;
+      currency: string;
+      crAmount: number;
+      drAmount: number;
+      balance: number;
+      balanceType: 'Dr' | 'Cr';
+    }> = [];
+
+    for (const tx of transactions) {
+      const shortTranId = tx.id.slice(-6).toUpperCase();
+      const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
+      const baseAmount = Number(tx.amount);
+      const dComm = Number(tx.debitCommission);
+      const cComm = Number(tx.creditCommission);
+
+      const drAmount = Number((baseAmount - dComm).toFixed(3));
+      runningSigned += drAmount;
+      totalDr += drAmount;
+      rows.push({
+        id: `${tx.id}-s-dr`,
+        tranId: shortTranId,
+        date: tx.date.toISOString(),
+        particular: 'Transaction',
+        narration,
+        currency: tx.currency,
+        crAmount: 0,
+        drAmount,
+        balance: Math.abs(Number(runningSigned.toFixed(3))),
+        balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+      });
+
+      const crAmount = Number((baseAmount + cComm).toFixed(3));
+      runningSigned -= crAmount;
+      totalCr += crAmount;
+      rows.push({
+        id: `${tx.id}-s-cr`,
+        tranId: shortTranId,
+        date: tx.date.toISOString(),
+        particular: 'Transaction',
+        narration,
+        currency: tx.currency,
+        crAmount,
+        drAmount: 0,
+        balance: Math.abs(Number(runningSigned.toFixed(3))),
+        balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+      });
+    }
+
+    return {
+      currency: normalizedCurrency ?? 'ALL',
+      rows,
+      totals: {
+        crAmount: Number(totalCr.toFixed(3)),
+        drAmount: Number(totalDr.toFixed(3)),
+        balance: Math.abs(Number(runningSigned.toFixed(3))),
+        balanceType: runningSigned >= 0 ? ('Dr' as const) : ('Cr' as const),
+      },
+    };
+  }
 }

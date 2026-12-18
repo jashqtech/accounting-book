@@ -45,6 +45,7 @@ export class TransactionsService {
         date: dto.date ? new Date(dto.date) : new Date(),
         token: dto.token.trim(),
         amount: dto.amount,
+        currency: dto.currency?.trim().toUpperCase() || 'INR',
         debitAccountId: dto.debitAccountId,
         debitRate,
         debitCommission,
@@ -128,6 +129,9 @@ export class TransactionsService {
         ...(dto.date !== undefined ? { date: new Date(dto.date) } : {}),
         ...(dto.token !== undefined ? { token: dto.token.trim() } : {}),
         amount: nextAmount,
+        ...(dto.currency !== undefined
+          ? { currency: dto.currency.trim().toUpperCase() || 'INR' }
+          : {}),
         debitAccountId: nextDebitAccountId,
         debitRate: nextDebitRate,
         debitCommission,

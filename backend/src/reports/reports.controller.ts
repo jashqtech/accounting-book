@@ -16,4 +16,12 @@ export class ReportsController {
   ) {
     return this.reportsService.getLedger(companyId, accountId, fromDate, toDate);
   }
+
+  @Get('stocks')
+  getStocks(
+    @Query('companyId') companyId: string,
+    @Query('currency') currency?: string,
+  ) {
+    return this.reportsService.getStocks(companyId, currency);
+  }
 }

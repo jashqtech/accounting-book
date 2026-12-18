@@ -65,7 +65,42 @@ export interface LedgerResponse {
   };
 }
 
+export interface StockRow {
+  id: string;
+  tranId: string;
+  date: string;
+  particular: string;
+  narration: string;
+  currency: string;
+  crAmount: number;
+  drAmount: number;
+  balance: number;
+  balanceType: 'Dr' | 'Cr';
+}
+
+export interface StocksResponse {
+  currency: string;
+  rows: StockRow[];
+  totals: {
+    crAmount: number;
+    drAmount: number;
+    balance: number;
+    balanceType: 'Dr' | 'Cr';
+  };
+}
+
 export type TransactionStatus = 'APPROVED' | 'PENDING' | 'DELETED';
+
+export const CURRENCY_OPTIONS = [
+  { code: 'INR', label: 'INR (₹)' },
+  { code: 'USD', label: 'USD ($)' },
+  { code: 'EUR', label: 'EUR (€)' },
+  { code: 'GBP', label: 'GBP (£)' },
+  { code: 'AED', label: 'AED' },
+  { code: 'SGD', label: 'SGD' },
+  { code: 'CAD', label: 'CAD' },
+  { code: 'AUD', label: 'AUD' },
+] as const;
 
 export interface TransactionRecord {
   id: string;
@@ -73,6 +108,7 @@ export interface TransactionRecord {
   date: string;
   token: string;
   amount: string;
+  currency: string;
   debitAccountId: string;
   debitAccount: { id: string; code: string; name: string };
   debitRate: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { Select } from '@/components/Select';
@@ -8,6 +8,7 @@ import {
   AccountOption,
   apiFetch,
   AuthUser,
+  CURRENCY_OPTIONS,
   formatAmount,
   formatIndianNumberInput,
   getAuthToken,
@@ -24,11 +25,33 @@ function todayInputValue(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function calcCommission(amountStr: string, rateStr: string): number {
+function sanitizeSignedDecimalInput(raw: string): string {
+  const isNegative = raw.startsWith('-');
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const dotIndex = cleaned.indexOf('.');
+  const normalized =
+    dotIndex === -1
+      ? cleaned
+      : `${cleaned.slice(0, dotIndex + 1)}${cleaned.slice(dotIndex + 1).replace(/\./g, '')}`;
+  return isNegative ? `-${normalized}` : normalized;
+}
+
+function calcCommission(amountStr: string, rateStr: string): string {
   const amount = parseNumericInput(amountStr);
   const rate = parseFloat(rateStr);
-  if (Number.isNaN(amount) || Number.isNaN(rate)) return 0;
-  return Number(((amount * rate) / 100000).toFixed(3));
+  if (Number.isNaN(amount) || Number.isNaN(rate) || amount === 0 || rate === 0) {
+    return '0';
+  }
+  return String(Number(((amount * rate) / 100000).toFixed(3)));
+}
+
+function calcRate(amountStr: string, commissionStr: string): string {
+  const amount = parseNumericInput(amountStr);
+  const commission = parseFloat(commissionStr);
+  if (Number.isNaN(amount) || Number.isNaN(commission) || amount === 0 || commission === 0) {
+    return '0';
+  }
+  return String(Number(((commission * 100000) / amount).toFixed(3)));
 }
 
 function formatDisplayDate(isoDate: string): string {
@@ -51,14 +74,18 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState('');
 
   // Form fields
+  const amountInputRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState('');
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState('INR');
   const [debitAccountId, setDebitAccountId] = useState('');
   const [debitRate, setDebitRate] = useState('0');
+  const [debitCommission, setDebitCommission] = useState('0');
   const [creditAccountId, setCreditAccountId] = useState('');
   const [creditRate, setCreditRate] = useState('0');
+  const [creditCommission, setCreditCommission] = useState('0');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,14 +108,61 @@ export default function TransactionsPage() {
     );
   }, [router]);
 
-  const debitCommission = useMemo(
-    () => calcCommission(amount, debitRate),
-    [amount, debitRate],
-  );
-  const creditCommission = useMemo(
-    () => calcCommission(amount, creditRate),
-    [amount, creditRate],
-  );
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const raw = input.value;
+    const cursorPos = input.selectionStart ?? raw.length;
+    const digitsBeforeCursor = raw
+      .slice(0, cursorPos)
+      .replace(/[^0-9.]/g, '').length;
+
+    const formatted = formatIndianNumberInput(raw);
+    setAmount(formatted);
+    setDebitCommission(calcCommission(formatted, debitRate));
+    setCreditCommission(calcCommission(formatted, creditRate));
+
+    requestAnimationFrame(() => {
+      const el = amountInputRef.current;
+      if (!el) return;
+      let count = 0;
+      let nextPos = formatted.length;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/[0-9.]/.test(formatted[i])) {
+          count++;
+        }
+        if (count >= digitsBeforeCursor) {
+          nextPos = i + 1;
+          break;
+        }
+      }
+      if (digitsBeforeCursor === 0) nextPos = 0;
+      el.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  const handleDebitRateChange = (val: string) => {
+    const clean = sanitizeSignedDecimalInput(val);
+    setDebitRate(clean);
+    setDebitCommission(calcCommission(amount, clean));
+  };
+
+  const handleDebitCommissionChange = (val: string) => {
+    const clean = sanitizeSignedDecimalInput(val);
+    setDebitCommission(clean);
+    setDebitRate(calcRate(amount, clean));
+  };
+
+  const handleCreditRateChange = (val: string) => {
+    const clean = sanitizeSignedDecimalInput(val);
+    setCreditRate(clean);
+    setCreditCommission(calcCommission(amount, clean));
+  };
+
+  const handleCreditCommissionChange = (val: string) => {
+    const clean = sanitizeSignedDecimalInput(val);
+    setCreditCommission(clean);
+    setCreditRate(calcRate(amount, clean));
+  };
 
   const loadAccounts = useCallback(async (companyId: string) => {
     if (!companyId) return;
@@ -144,10 +218,13 @@ export default function TransactionsPage() {
     setDate(todayInputValue());
     setToken('');
     setAmount('');
+    setCurrency('INR');
     setDebitAccountId('');
     setDebitRate('0');
+    setDebitCommission('0');
     setCreditAccountId('');
     setCreditRate('0');
+    setCreditCommission('0');
     setRemarks('');
     setError(null);
   };
@@ -158,10 +235,13 @@ export default function TransactionsPage() {
     setDate(tx.date.slice(0, 10));
     setToken(tx.token);
     setAmount(formatIndianNumberInput(String(parseFloat(tx.amount))));
+    setCurrency(tx.currency || 'INR');
     setDebitAccountId(tx.debitAccountId);
     setDebitRate(String(parseFloat(tx.debitRate)));
+    setDebitCommission(String(parseFloat(tx.debitCommission)));
     setCreditAccountId(tx.creditAccountId);
     setCreditRate(String(parseFloat(tx.creditRate)));
+    setCreditCommission(String(parseFloat(tx.creditCommission)));
     setRemarks(tx.remarks ?? '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -191,6 +271,7 @@ export default function TransactionsPage() {
         date: new Date(`${date}T00:00:00`).toISOString(),
         token,
         amount: parsedAmount,
+        currency,
         debitAccountId,
         debitRate: parseFloat(debitRate) || 0,
         creditAccountId,
@@ -247,6 +328,7 @@ export default function TransactionsPage() {
       'Date',
       'Token Details',
       'Amount',
+      'Currency',
       'Debit',
       'Debit Rate',
       'Debit Commission',
@@ -260,6 +342,7 @@ export default function TransactionsPage() {
       formatDisplayDate(tx.date),
       tx.token,
       formatAmount(tx.amount),
+      tx.currency || 'INR',
       tx.debitAccount.name,
       formatAmount(tx.debitRate),
       formatAmount(tx.debitCommission),
@@ -322,7 +405,7 @@ export default function TransactionsPage() {
             </div>
           )}
 
-          {/* Row 1: Date, Token, Amount */}
+          {/* Row 1: Date, Token, Amount, Currency */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
             <div className="md:col-span-3">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
@@ -337,7 +420,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="md:col-span-5">
+            <div className="md:col-span-4">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Token (Transaction ID)
               </label>
@@ -351,21 +434,36 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Amount
               </label>
               <input
+                ref={amountInputRef}
                 type="text"
                 inputMode="decimal"
                 required
                 value={amount}
-                onChange={(e) =>
-                  setAmount(formatIndianNumberInput(e.target.value))
-                }
+                onChange={handleAmountChange}
                 placeholder="e.g. 1,00,000"
                 className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                Currency
+              </label>
+              <Select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {CURRENCY_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
             </div>
           </div>
 
@@ -394,10 +492,10 @@ export default function TransactionsPage() {
                 Rate (/1L)
               </label>
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 value={debitRate}
-                onChange={(e) => setDebitRate(e.target.value)}
+                onChange={(e) => handleDebitRateChange(e.target.value)}
                 className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
@@ -408,9 +506,10 @@ export default function TransactionsPage() {
               </label>
               <input
                 type="text"
-                readOnly
-                value={formatAmount(debitCommission)}
-                className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm font-medium text-neutral-700"
+                inputMode="decimal"
+                value={debitCommission}
+                onChange={(e) => handleDebitCommissionChange(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
@@ -437,10 +536,10 @@ export default function TransactionsPage() {
                 Rate (/1L)
               </label>
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 value={creditRate}
-                onChange={(e) => setCreditRate(e.target.value)}
+                onChange={(e) => handleCreditRateChange(e.target.value)}
                 className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
@@ -451,9 +550,10 @@ export default function TransactionsPage() {
               </label>
               <input
                 type="text"
-                readOnly
-                value={formatAmount(creditCommission)}
-                className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm font-medium text-neutral-700"
+                inputMode="decimal"
+                value={creditCommission}
+                onChange={(e) => handleCreditCommissionChange(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
           </div>

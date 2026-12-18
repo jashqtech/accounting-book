@@ -34,6 +34,7 @@ export function AppShell({
 
   const navItems = [
     { label: 'Transactions', href: '/transactions', ready: true },
+    { label: 'Stocks', href: '/stocks', ready: true },
     { label: 'Ledger Report', href: '/reports/ledger', ready: true },
     ...(user.role === 'ADMIN'
       ? [
