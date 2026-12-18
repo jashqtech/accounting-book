@@ -474,19 +474,7 @@ export default function TransactionsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-              {!Number.isNaN(parsedAmountValue) && parsedAmountValue > 0 && (
-                <div className="text-xs text-neutral-600">
-                  Net Debit:{' '}
-                  <strong className="text-neutral-900">
-                    {formatAmount(parsedAmountValue - debitCommission)}
-                  </strong>
-                  {' · '}
-                  Net Credit:{' '}
-                  <strong className="text-neutral-900">
-                    {formatAmount(parsedAmountValue + creditCommission)}
-                  </strong>
-                </div>
-              )}
+
 
               <div className="flex items-center gap-2">
                 <button
@@ -543,11 +531,10 @@ export default function TransactionsPage() {
                       key={tab}
                       type="button"
                       onClick={() => setStatusFilter(tab)}
-                      className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
-                        active
+                      className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${active
                           ? 'bg-neutral-900 text-white shadow-sm'
                           : 'text-neutral-600 hover:text-neutral-950'
-                      }`}
+                        }`}
                     >
                       {label}
                     </button>
@@ -641,11 +628,10 @@ export default function TransactionsPage() {
                           </button>
                         ) : (
                           <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                              tx.status === 'APPROVED'
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${tx.status === 'APPROVED'
                                 ? 'bg-emerald-100 text-emerald-700'
                                 : 'bg-red-100 text-red-700'
-                            }`}
+                              }`}
                           >
                             {tx.status}
                           </span>

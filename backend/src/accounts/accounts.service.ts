@@ -13,7 +13,10 @@ import { UpdateAccountDto } from './dto/update-account.dto';
 export class AccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(companyId?: string, search?: string) {
+  async findAll(companyId?: string, search?: string) {
+    if (companyId) {
+      await this.ensureBrokerageAccount(companyId);
+    }
     const trimmed = search?.trim();
     return this.prisma.account.findMany({
       where: {
@@ -44,6 +47,36 @@ export class AccountsService {
         notes: true,
         isActive: true,
         companyId: true,
+      },
+    });
+  }
+
+  private async ensureBrokerageAccount(companyId: string) {
+    const existing = await this.prisma.account.findFirst({
+      where: {
+        companyId,
+        OR: [
+          { name: { equals: 'BrokrageA/c', mode: 'insensitive' } },
+          { name: { equals: 'BrokerageA/c', mode: 'insensitive' } },
+          { groupName: { equals: 'Brokerage', mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (existing) return;
+
+    const { nextCode } = await this.getNextCode(companyId);
+    const code1Taken = await this.prisma.account.findUnique({
+      where: { companyId_code: { companyId, code: '1' } },
+    });
+
+    await this.prisma.account.create({
+      data: {
+        companyId,
+        code: code1Taken ? nextCode : '1',
+        name: 'BrokrageA/c',
+        groupName: 'Brokerage',
+        openingBalance: 0,
+        openingBalanceType: BalanceType.DR,
       },
     });
   }

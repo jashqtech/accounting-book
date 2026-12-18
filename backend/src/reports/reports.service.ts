@@ -122,47 +122,97 @@ export class ReportsService {
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
 
       if (tx.debitAccountId === accountId) {
-        const brokerage = Number(tx.debitCommission);
-        // Debit: negative commission adds to amount; positive commission minuses from amount
-        const drAmount = Number((Number(tx.amount) - brokerage).toFixed(3));
-        runningSigned += drAmount;
-        totalBrokerage += brokerage;
-        totalDr += drAmount;
+        const baseAmount = Number(tx.amount);
+        const commission = Number(tx.debitCommission);
+
+        runningSigned += baseAmount;
+        totalDr += baseAmount;
 
         rows.push({
           id: `${tx.id}-dr`,
           tranId: shortTranId,
           date: tx.date.toISOString(),
-          particular: `To ${tx.creditAccount.name}`,
+          particular: 'Transaction',
           narration,
-          brokerage,
+          brokerage: 0,
           crAmount: 0,
-          drAmount,
+          drAmount: baseAmount,
           balance: Math.abs(Number(runningSigned.toFixed(3))),
           balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
         });
+
+        if (commission !== 0) {
+          // Positive debit commission reduces Dr balance (Cr row); negative increases Dr balance (Dr row)
+          const absComm = Math.abs(Number(commission.toFixed(3)));
+          const isCr = commission > 0;
+          if (isCr) {
+            runningSigned -= absComm;
+            totalCr += absComm;
+          } else {
+            runningSigned += absComm;
+            totalDr += absComm;
+          }
+
+          rows.push({
+            id: `${tx.id}-dr-comm`,
+            tranId: shortTranId,
+            date: tx.date.toISOString(),
+            particular: 'Transaction',
+            narration,
+            brokerage: 0,
+            crAmount: isCr ? absComm : 0,
+            drAmount: isCr ? 0 : absComm,
+            balance: Math.abs(Number(runningSigned.toFixed(3))),
+            balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+          });
+        }
       }
 
       if (tx.creditAccountId === accountId) {
-        const brokerage = Number(tx.creditCommission);
-        // Credit: negative commission minuses from amount; positive commission adds to amount
-        const crAmount = Number((Number(tx.amount) + brokerage).toFixed(3));
-        runningSigned -= crAmount;
-        totalBrokerage += brokerage;
-        totalCr += crAmount;
+        const baseAmount = Number(tx.amount);
+        const commission = Number(tx.creditCommission);
+
+        runningSigned -= baseAmount;
+        totalCr += baseAmount;
 
         rows.push({
           id: `${tx.id}-cr`,
           tranId: shortTranId,
           date: tx.date.toISOString(),
-          particular: `By ${tx.debitAccount.name}`,
+          particular: 'Transaction',
           narration,
-          brokerage,
-          crAmount,
+          brokerage: 0,
+          crAmount: baseAmount,
           drAmount: 0,
           balance: Math.abs(Number(runningSigned.toFixed(3))),
           balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
         });
+
+        if (commission !== 0) {
+          // Positive credit commission adds to Cr balance (Cr row); negative reduces Cr balance (Dr row)
+          const absComm = Math.abs(Number(commission.toFixed(3)));
+          const isCr = commission > 0;
+          if (isCr) {
+            runningSigned -= absComm;
+            totalCr += absComm;
+          } else {
+            runningSigned += absComm;
+            totalDr += absComm;
+          }
+
+          rows.push({
+            id: `${tx.id}-cr-comm`,
+            tranId: shortTranId,
+            date: tx.date.toISOString(),
+            particular: 'Transaction',
+            narration,
+            brokerage: 0,
+            crAmount: isCr ? absComm : 0,
+            drAmount: isCr ? 0 : absComm,
+            balance: Math.abs(Number(runningSigned.toFixed(3))),
+            balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+          });
+        }
       }
     }
 
