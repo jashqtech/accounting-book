@@ -107,7 +107,7 @@ export class ReportsService {
           : {}),
         OR: [{ debitAccountId: accountId }, { creditAccountId: accountId }],
       },
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }],
       include: {
         debitAccount: { select: { name: true } },
         creditAccount: { select: { name: true } },
@@ -239,7 +239,7 @@ export class ReportsService {
           : {}),
         OR: [{ debitCommission: { not: 0 } }, { creditCommission: { not: 0 } }],
       },
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }],
     });
 
     let runningSigned = openingSigned;
@@ -339,7 +339,7 @@ export class ReportsService {
         status: 'APPROVED',
         ...(normalizedCurrency ? { currency: normalizedCurrency } : {}),
       },
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }],
     });
 
     let runningSigned = 0;
