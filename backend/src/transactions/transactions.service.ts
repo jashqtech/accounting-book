@@ -34,10 +34,17 @@ export class TransactionsService {
       throw new BadRequestException('Invalid Debit or Credit account for this company');
     }
 
+    const currency = dto.currency?.trim().toUpperCase() || 'INR';
+    const exchangeRate = currency === 'INR' ? 1 : (dto.exchangeRate ?? 1);
+    if (exchangeRate <= 0) {
+      throw new BadRequestException('Exchange rate must be greater than 0');
+    }
+    const convertedAmount = Number((dto.amount * exchangeRate).toFixed(3));
+
     const debitRate = dto.debitRate ?? 0;
     const creditRate = dto.creditRate ?? 0;
-    const debitCommission = calculateCommission(dto.amount, debitRate);
-    const creditCommission = calculateCommission(dto.amount, creditRate);
+    const debitCommission = calculateCommission(convertedAmount, debitRate);
+    const creditCommission = calculateCommission(convertedAmount, creditRate);
 
     return this.prisma.transaction.create({
       data: {
@@ -45,7 +52,9 @@ export class TransactionsService {
         date: dto.date ? new Date(dto.date) : new Date(),
         token: dto.token.trim(),
         amount: dto.amount,
-        currency: dto.currency?.trim().toUpperCase() || 'INR',
+        currency,
+        exchangeRate,
+        convertedAmount,
         debitAccountId: dto.debitAccountId,
         debitRate,
         debitCommission,
@@ -118,10 +127,23 @@ export class TransactionsService {
       throw new BadRequestException('Debit and Credit accounts must be different');
     }
 
+    const nextCurrency =
+      dto.currency !== undefined
+        ? dto.currency.trim().toUpperCase() || 'INR'
+        : existing.currency;
+    const nextExchangeRate =
+      nextCurrency === 'INR'
+        ? 1
+        : (dto.exchangeRate ?? Number(existing.exchangeRate));
+    if (nextExchangeRate <= 0) {
+      throw new BadRequestException('Exchange rate must be greater than 0');
+    }
+    const convertedAmount = Number((nextAmount * nextExchangeRate).toFixed(3));
+
     const nextDebitRate = dto.debitRate ?? Number(existing.debitRate);
     const nextCreditRate = dto.creditRate ?? Number(existing.creditRate);
-    const debitCommission = calculateCommission(nextAmount, nextDebitRate);
-    const creditCommission = calculateCommission(nextAmount, nextCreditRate);
+    const debitCommission = calculateCommission(convertedAmount, nextDebitRate);
+    const creditCommission = calculateCommission(convertedAmount, nextCreditRate);
 
     return this.prisma.transaction.update({
       where: { id },
@@ -129,9 +151,9 @@ export class TransactionsService {
         ...(dto.date !== undefined ? { date: new Date(dto.date) } : {}),
         ...(dto.token !== undefined ? { token: dto.token.trim() } : {}),
         amount: nextAmount,
-        ...(dto.currency !== undefined
-          ? { currency: dto.currency.trim().toUpperCase() || 'INR' }
-          : {}),
+        currency: nextCurrency,
+        exchangeRate: nextExchangeRate,
+        convertedAmount,
         debitAccountId: nextDebitAccountId,
         debitRate: nextDebitRate,
         debitCommission,

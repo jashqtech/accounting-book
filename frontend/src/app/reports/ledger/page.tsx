@@ -44,6 +44,7 @@ export default function LedgerReportPage() {
       return;
     }
     setUser(storedUser);
+    setFromDate(new Date().toISOString().slice(0, 10));
     const storedCompany = getStoredCompanyId();
     const fallbackCompany = storedUser.companies[0]?.id ?? '';
     setActiveCompanyId(
@@ -61,7 +62,7 @@ export default function LedgerReportPage() {
       );
       setAccounts(data);
       setSelectedAccountId((prev) =>
-        data.some((a) => a.id === prev) ? prev : (data[0]?.id ?? ''),
+        data.some((a) => a.id === prev) ? prev : '',
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load accounts');

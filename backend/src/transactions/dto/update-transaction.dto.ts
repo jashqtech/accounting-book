@@ -25,6 +25,11 @@ export class UpdateTransactionDto {
   currency?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  exchangeRate?: number;
+
+  @IsOptional()
   @IsString()
   debitAccountId?: string;
 

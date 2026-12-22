@@ -29,6 +29,11 @@ export class CreateTransactionDto {
   @IsString()
   currency?: string;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  exchangeRate?: number;
+
   @IsString()
   @IsNotEmpty()
   debitAccountId!: string;

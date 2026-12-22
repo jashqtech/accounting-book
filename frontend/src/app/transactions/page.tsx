@@ -36,22 +36,33 @@ function sanitizeSignedDecimalInput(raw: string): string {
   return isNegative ? `-${normalized}` : normalized;
 }
 
-function calcCommission(amountStr: string, rateStr: string): string {
+function getEffectiveInrAmount(
+  amountStr: string,
+  currency: string,
+  exchangeRateStr: string,
+): number {
   const amount = parseNumericInput(amountStr);
-  const rate = parseFloat(rateStr);
-  if (Number.isNaN(amount) || Number.isNaN(rate) || amount === 0 || rate === 0) {
-    return '0';
-  }
-  return String(Number(((amount * rate) / 100000).toFixed(3)));
+  if (Number.isNaN(amount) || amount === 0) return 0;
+  if (currency === 'INR') return amount;
+  const rate = parseFloat(exchangeRateStr);
+  if (Number.isNaN(rate) || rate <= 0) return amount;
+  return Number((amount * rate).toFixed(3));
 }
 
-function calcRate(amountStr: string, commissionStr: string): string {
-  const amount = parseNumericInput(amountStr);
-  const commission = parseFloat(commissionStr);
-  if (Number.isNaN(amount) || Number.isNaN(commission) || amount === 0 || commission === 0) {
+function calcCommission(inrAmount: number, rateStr: string): string {
+  const rate = parseFloat(rateStr);
+  if (Number.isNaN(inrAmount) || Number.isNaN(rate) || inrAmount === 0 || rate === 0) {
     return '0';
   }
-  return String(Number(((commission * 100000) / amount).toFixed(3)));
+  return String(Number(((inrAmount * rate) / 100000).toFixed(3)));
+}
+
+function calcRate(inrAmount: number, commissionStr: string): string {
+  const commission = parseFloat(commissionStr);
+  if (Number.isNaN(inrAmount) || Number.isNaN(commission) || inrAmount === 0 || commission === 0) {
+    return '0';
+  }
+  return String(Number(((commission * 100000) / inrAmount).toFixed(3)));
 }
 
 function formatDisplayDate(isoDate: string): string {
@@ -80,6 +91,7 @@ export default function TransactionsPage() {
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('INR');
+  const [exchangeRate, setExchangeRate] = useState('1');
   const [debitAccountId, setDebitAccountId] = useState('');
   const [debitRate, setDebitRate] = useState('0');
   const [debitCommission, setDebitCommission] = useState('0');
@@ -118,8 +130,9 @@ export default function TransactionsPage() {
 
     const formatted = formatIndianNumberInput(raw);
     setAmount(formatted);
-    setDebitCommission(calcCommission(formatted, debitRate));
-    setCreditCommission(calcCommission(formatted, creditRate));
+    const inr = getEffectiveInrAmount(formatted, currency, exchangeRate);
+    setDebitCommission(calcCommission(inr, debitRate));
+    setCreditCommission(calcCommission(inr, creditRate));
 
     requestAnimationFrame(() => {
       const el = amountInputRef.current;
@@ -140,28 +153,49 @@ export default function TransactionsPage() {
     });
   };
 
+  const handleCurrencyChange = (nextCurrency: string) => {
+    setCurrency(nextCurrency);
+    const nextFx = nextCurrency === 'INR' ? '1' : exchangeRate;
+    if (nextCurrency === 'INR') setExchangeRate('1');
+    const inr = getEffectiveInrAmount(amount, nextCurrency, nextFx);
+    setDebitCommission(calcCommission(inr, debitRate));
+    setCreditCommission(calcCommission(inr, creditRate));
+  };
+
+  const handleExchangeRateChange = (val: string) => {
+    const clean = sanitizeSignedDecimalInput(val).replace(/^-/, '');
+    setExchangeRate(clean);
+    const inr = getEffectiveInrAmount(amount, currency, clean);
+    setDebitCommission(calcCommission(inr, debitRate));
+    setCreditCommission(calcCommission(inr, creditRate));
+  };
+
   const handleDebitRateChange = (val: string) => {
     const clean = sanitizeSignedDecimalInput(val);
     setDebitRate(clean);
-    setDebitCommission(calcCommission(amount, clean));
+    const inr = getEffectiveInrAmount(amount, currency, exchangeRate);
+    setDebitCommission(calcCommission(inr, clean));
   };
 
   const handleDebitCommissionChange = (val: string) => {
     const clean = sanitizeSignedDecimalInput(val);
     setDebitCommission(clean);
-    setDebitRate(calcRate(amount, clean));
+    const inr = getEffectiveInrAmount(amount, currency, exchangeRate);
+    setDebitRate(calcRate(inr, clean));
   };
 
   const handleCreditRateChange = (val: string) => {
     const clean = sanitizeSignedDecimalInput(val);
     setCreditRate(clean);
-    setCreditCommission(calcCommission(amount, clean));
+    const inr = getEffectiveInrAmount(amount, currency, exchangeRate);
+    setCreditCommission(calcCommission(inr, clean));
   };
 
   const handleCreditCommissionChange = (val: string) => {
     const clean = sanitizeSignedDecimalInput(val);
     setCreditCommission(clean);
-    setCreditRate(calcRate(amount, clean));
+    const inr = getEffectiveInrAmount(amount, currency, exchangeRate);
+    setCreditRate(calcRate(inr, clean));
   };
 
   const loadAccounts = useCallback(async (companyId: string) => {
@@ -219,6 +253,7 @@ export default function TransactionsPage() {
     setToken('');
     setAmount('');
     setCurrency('INR');
+    setExchangeRate('1');
     setDebitAccountId('');
     setDebitRate('0');
     setDebitCommission('0');
@@ -236,6 +271,7 @@ export default function TransactionsPage() {
     setToken(tx.token);
     setAmount(formatIndianNumberInput(String(parseFloat(tx.amount))));
     setCurrency(tx.currency || 'INR');
+    setExchangeRate(String(parseFloat(tx.exchangeRate || '1')));
     setDebitAccountId(tx.debitAccountId);
     setDebitRate(String(parseFloat(tx.debitRate)));
     setDebitCommission(String(parseFloat(tx.debitCommission)));
@@ -267,11 +303,19 @@ export default function TransactionsPage() {
 
     setSubmitting(true);
     try {
+      const parsedFx = currency === 'INR' ? 1 : parseFloat(exchangeRate);
+      if (Number.isNaN(parsedFx) || parsedFx <= 0) {
+        setError('Please enter a valid exchange rate greater than 0.');
+        setSubmitting(false);
+        return;
+      }
+
       const payload = {
         date: new Date(`${date}T00:00:00`).toISOString(),
         token,
         amount: parsedAmount,
         currency,
+        exchangeRate: parsedFx,
         debitAccountId,
         debitRate: parseFloat(debitRate) || 0,
         creditAccountId,
@@ -405,9 +449,9 @@ export default function TransactionsPage() {
             </div>
           )}
 
-          {/* Row 1: Date, Token, Amount, Currency */}
+          {/* Row 1: Date, Token, Amount, Currency, FX Rate */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Date
               </label>
@@ -434,7 +478,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Amount
               </label>
@@ -456,7 +500,7 @@ export default function TransactionsPage() {
               </label>
               <Select
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
               >
                 {CURRENCY_OPTIONS.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -464,6 +508,29 @@ export default function TransactionsPage() {
                   </option>
                 ))}
               </Select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                FX Rate (to INR)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                disabled={currency === 'INR'}
+                value={exchangeRate}
+                onChange={(e) => handleExchangeRateChange(e.target.value)}
+                placeholder="1"
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 disabled:bg-neutral-50 disabled:text-neutral-500"
+              />
+              {currency !== 'INR' && amount && (
+                <p className="mt-1 text-[11px] font-medium text-neutral-600">
+                  INR:{' '}
+                  {formatAmount(
+                    getEffectiveInrAmount(amount, currency, exchangeRate),
+                  )}
+                </p>
+              )}
             </div>
           </div>
 

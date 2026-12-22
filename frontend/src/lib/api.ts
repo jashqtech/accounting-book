@@ -111,6 +111,8 @@ export interface TransactionRecord {
   token: string;
   amount: string;
   currency: string;
+  exchangeRate: string;
+  convertedAmount: string;
   debitAccountId: string;
   debitAccount: { id: string; code: string; name: string };
   debitRate: string;

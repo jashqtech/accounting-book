@@ -94,6 +94,8 @@ model Transaction {
   token            String
   amount           Decimal           @db.Decimal(15, 3)
   currency         String            @default("INR")
+  exchangeRate     Decimal           @default(1) @db.Decimal(15, 6)
+  convertedAmount  Decimal           @default(0) @db.Decimal(15, 3)
   debitAccountId   String
   debitAccount     Account           @relation("DebitAccount", fields: [debitAccountId], references: [id])
   debitRate        Decimal           @default(0) @db.Decimal(15, 3)
