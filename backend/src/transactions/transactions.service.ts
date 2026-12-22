@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { TransactionStatus } from '@prisma/client';
 import { CompanyAccessService } from '../common/company-access.service';
 import { EncryptionService } from '../common/encryption.service';
@@ -37,7 +41,9 @@ export class TransactionsService {
     await this.companyAccess.assertCompanyAccess(userId, dto.companyId);
 
     if (dto.debitAccountId === dto.creditAccountId) {
-      throw new BadRequestException('Debit and Credit accounts must be different');
+      throw new BadRequestException(
+        'Debit and Credit accounts must be different',
+      );
     }
 
     if (dto.amount <= 0) {
@@ -46,15 +52,25 @@ export class TransactionsService {
 
     const [debitAccount, creditAccount] = await Promise.all([
       this.prisma.account.findFirst({
-        where: { id: dto.debitAccountId, companyId: dto.companyId, isActive: true },
+        where: {
+          id: dto.debitAccountId,
+          companyId: dto.companyId,
+          isActive: true,
+        },
       }),
       this.prisma.account.findFirst({
-        where: { id: dto.creditAccountId, companyId: dto.companyId, isActive: true },
+        where: {
+          id: dto.creditAccountId,
+          companyId: dto.companyId,
+          isActive: true,
+        },
       }),
     ]);
 
     if (!debitAccount || !creditAccount) {
-      throw new BadRequestException('Invalid Debit or Credit account for this company');
+      throw new BadRequestException(
+        'Invalid Debit or Credit account for this company',
+      );
     }
 
     const currency = dto.currency?.trim().toUpperCase() || 'INR';
@@ -73,7 +89,7 @@ export class TransactionsService {
       data: {
         companyId: dto.companyId,
         date: dto.date ? new Date(dto.date) : new Date(),
-        token: this.encryption.encrypt(dto.token.trim()) ?? dto.token.trim(),
+        token: this.encryption.encrypt(dto.token.trim()),
         amount: dto.amount,
         currency,
         exchangeRate,
@@ -84,8 +100,7 @@ export class TransactionsService {
         creditAccountId: dto.creditAccountId,
         creditRate,
         creditCommission,
-        remarks:
-          this.encryption.encrypt(dto.remarks?.trim() || null) ?? null,
+        remarks: this.encryption.encrypt(dto.remarks?.trim() || null) ?? null,
         status: dto.status ?? TransactionStatus.PENDING,
         createdById: userId,
       },
@@ -147,7 +162,9 @@ export class TransactionsService {
   }
 
   async update(userId: string, id: string, dto: UpdateTransactionDto) {
-    const existing = await this.prisma.transaction.findUnique({ where: { id } });
+    const existing = await this.prisma.transaction.findUnique({
+      where: { id },
+    });
     if (!existing) {
       throw new NotFoundException('Transaction not found');
     }
@@ -161,7 +178,9 @@ export class TransactionsService {
     const nextDebitAccountId = dto.debitAccountId ?? existing.debitAccountId;
     const nextCreditAccountId = dto.creditAccountId ?? existing.creditAccountId;
     if (nextDebitAccountId === nextCreditAccountId) {
-      throw new BadRequestException('Debit and Credit accounts must be different');
+      throw new BadRequestException(
+        'Debit and Credit accounts must be different',
+      );
     }
 
     if (dto.debitAccountId || dto.creditAccountId) {
@@ -210,7 +229,10 @@ export class TransactionsService {
         ? dto.creditRate * nextExchangeRate
         : Number(existing.creditRate);
     const debitCommission = calculateCommission(convertedAmount, nextDebitRate);
-    const creditCommission = calculateCommission(convertedAmount, nextCreditRate);
+    const creditCommission = calculateCommission(
+      convertedAmount,
+      nextCreditRate,
+    );
 
     const updated = await this.prisma.transaction.update({
       where: { id },
@@ -218,8 +240,7 @@ export class TransactionsService {
         ...(dto.date !== undefined ? { date: new Date(dto.date) } : {}),
         ...(dto.token !== undefined
           ? {
-              token:
-                this.encryption.encrypt(dto.token.trim()) ?? dto.token.trim(),
+              token: this.encryption.encrypt(dto.token.trim()),
             }
           : {}),
         amount: nextAmount,
@@ -249,7 +270,9 @@ export class TransactionsService {
   }
 
   async updateStatus(userId: string, id: string, status: TransactionStatus) {
-    const existing = await this.prisma.transaction.findUnique({ where: { id } });
+    const existing = await this.prisma.transaction.findUnique({
+      where: { id },
+    });
     if (!existing) {
       throw new NotFoundException('Transaction not found');
     }

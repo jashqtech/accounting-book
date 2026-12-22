@@ -16,6 +16,9 @@ export class EncryptionService {
     this.key = createHash('sha256').update(secret).digest();
   }
 
+  encrypt(value: string): string;
+  encrypt(value: null | undefined): null | undefined;
+  encrypt(value: string | null | undefined): string | null | undefined;
   encrypt(value: string | null | undefined): string | null | undefined {
     if (value === null || value === undefined || value === '') {
       return value;
