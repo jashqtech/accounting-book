@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface LedgerRow {
@@ -29,7 +30,10 @@ function isBrokerageAccount(account: { name: string; groupName: string }) {
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: EncryptionService,
+  ) {}
 
   async getLedger(
     companyId: string,
@@ -41,12 +45,13 @@ export class ReportsService {
       throw new BadRequestException('companyId and accountId are required');
     }
 
-    const account = await this.prisma.account.findFirst({
+    const rawAccount = await this.prisma.account.findFirst({
       where: { id: accountId, companyId },
     });
-    if (!account) {
+    if (!rawAccount) {
       throw new NotFoundException('Account not found for this company');
     }
+    const account = this.encryption.decryptAccount(rawAccount);
 
     const from = fromDate ? new Date(`${fromDate}T00:00:00.000Z`) : undefined;
     const to = toDate ? new Date(`${toDate}T23:59:59.999Z`) : undefined;
@@ -121,7 +126,8 @@ export class ReportsService {
 
     const rows: LedgerRow[] = [];
 
-    for (const tx of rangeTransactions) {
+    for (const rawTx of rangeTransactions) {
+      const tx = this.encryption.decryptTransactionText(rawTx);
       const shortTranId = tx.id.slice(-6).toUpperCase();
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
 
@@ -247,7 +253,8 @@ export class ReportsService {
     let totalDr = 0;
     const rows: LedgerRow[] = [];
 
-    for (const tx of rangeTransactions) {
+    for (const rawTx of rangeTransactions) {
+      const tx = this.encryption.decryptTransactionText(rawTx);
       const shortTranId = tx.id.slice(-6).toUpperCase();
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
       const dComm = Number(tx.debitCommission);
@@ -358,7 +365,8 @@ export class ReportsService {
       balanceType: 'Dr' | 'Cr';
     }> = [];
 
-    for (const tx of transactions) {
+    for (const rawTx of transactions) {
+      const tx = this.encryption.decryptTransactionText(rawTx);
       const shortTranId = tx.id.slice(-6).toUpperCase();
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
       // Specific currency shows original amount; ALL shows convertedAmount (INR)

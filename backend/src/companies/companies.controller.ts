@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { AdminRoleGuard } from '../auth/roles.guard';
 import { CompaniesService } from './companies.service';
@@ -10,8 +11,9 @@ export class CompaniesController {
   constructor(private readonly companiesService: CompaniesService) {}
 
   @Get()
-  findAll() {
-    return this.companiesService.findAll();
+  findAll(@Req() req: Request & { user?: { sub?: string; id?: string } }) {
+    const userId = req.user?.sub ?? req.user?.id;
+    return this.companiesService.findAll(userId);
   }
 
   @UseGuards(AdminRoleGuard)

@@ -5,35 +5,30 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { BalanceType } from '@prisma/client';
+import { CompanyAccessService } from '../common/company-access.service';
+import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 @Injectable()
 export class AccountsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: EncryptionService,
+    private readonly companyAccess: CompanyAccessService,
+  ) {}
 
   async findAll(companyId?: string, search?: string) {
     if (companyId) {
       await this.ensureBrokerageAccount(companyId);
     }
-    const trimmed = search?.trim();
-    return this.prisma.account.findMany({
+    const trimmed = search?.trim().toLowerCase();
+    const rows = await this.prisma.account.findMany({
       where: {
         isActive: true,
         ...(companyId ? { companyId } : {}),
-        ...(trimmed
-          ? {
-              OR: [
-                { code: { contains: trimmed, mode: 'insensitive' } },
-                { name: { contains: trimmed, mode: 'insensitive' } },
-                { alias: { contains: trimmed, mode: 'insensitive' } },
-                { groupName: { contains: trimmed, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
       },
-      orderBy: { name: 'asc' },
       select: {
         id: true,
         code: true,
@@ -49,6 +44,19 @@ export class AccountsService {
         companyId: true,
       },
     });
+
+    const decrypted = rows.map((row) => this.encryption.decryptAccount(row));
+    const filtered = trimmed
+      ? decrypted.filter(
+          (acc) =>
+            acc.code.toLowerCase().includes(trimmed) ||
+            acc.name.toLowerCase().includes(trimmed) ||
+            (acc.alias?.toLowerCase().includes(trimmed) ?? false) ||
+            acc.groupName.toLowerCase().includes(trimmed),
+        )
+      : decrypted;
+
+    return filtered.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private async ensureBrokerageAccount(companyId: string) {
@@ -58,15 +66,19 @@ export class AccountsService {
     });
     if (!company) return;
 
-    const existing = await this.prisma.account.findFirst({
-      where: {
-        companyId,
-        OR: [
-          { name: { equals: 'BrokrageA/c', mode: 'insensitive' } },
-          { name: { equals: 'BrokerageA/c', mode: 'insensitive' } },
-          { groupName: { equals: 'Brokerage', mode: 'insensitive' } },
-        ],
-      },
+    const companyAccounts = await this.prisma.account.findMany({
+      where: { companyId },
+      select: { id: true, name: true, groupName: true },
+    });
+    const existing = companyAccounts.some((acc) => {
+      const dec = this.encryption.decryptAccount(acc);
+      const nameLower = dec.name.toLowerCase();
+      const groupLower = (dec.groupName ?? '').toLowerCase();
+      return (
+        nameLower === 'brokragea/c' ||
+        nameLower === 'brokeragea/c' ||
+        groupLower === 'brokerage'
+      );
     });
     if (existing) return;
 
@@ -79,8 +91,8 @@ export class AccountsService {
       data: {
         companyId,
         code: code1Taken ? nextCode : '1',
-        name: 'BrokrageA/c',
-        groupName: 'Brokerage',
+        name: this.encryption.encrypt('BrokrageA/c') ?? 'BrokrageA/c',
+        groupName: this.encryption.encrypt('Brokerage') ?? 'Brokerage',
         openingBalance: 0,
         openingBalanceType: BalanceType.DR,
       },
@@ -117,27 +129,32 @@ export class AccountsService {
       );
     }
 
-    return this.prisma.account.create({
+    const created = await this.prisma.account.create({
       data: {
         companyId: dto.companyId,
         code: dto.code.trim(),
-        name: dto.name.trim(),
-        alias: dto.alias?.trim() || null,
+        name: this.encryption.encrypt(dto.name.trim()) ?? dto.name.trim(),
+        alias: this.encryption.encrypt(dto.alias?.trim() || null) ?? null,
         openingDate: dto.openingDate ? new Date(dto.openingDate) : new Date(),
         openingBalance: dto.openingBalance ?? 0,
         openingBalanceType: dto.openingBalanceType ?? BalanceType.DR,
-        groupName: dto.groupName.trim(),
+        groupName:
+          this.encryption.encrypt(dto.groupName.trim()) ?? dto.groupName.trim(),
         commission: dto.commission ?? 0,
-        notes: dto.notes?.trim() || null,
+        notes: this.encryption.encrypt(dto.notes?.trim() || null) ?? null,
         isActive: dto.isActive ?? true,
       },
     });
+    return this.encryption.decryptAccount(created);
   }
 
-  async update(id: string, dto: UpdateAccountDto) {
+  async update(id: string, dto: UpdateAccountDto, userId?: string) {
     const existing = await this.prisma.account.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Account not found');
+    }
+    if (userId) {
+      await this.companyAccess.assertCompanyAccess(userId, existing.companyId);
     }
 
     if (dto.code && dto.code.trim() !== existing.code) {
@@ -156,12 +173,16 @@ export class AccountsService {
       }
     }
 
-    return this.prisma.account.update({
+    const updated = await this.prisma.account.update({
       where: { id },
       data: {
         ...(dto.code !== undefined ? { code: dto.code.trim() } : {}),
-        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.alias !== undefined ? { alias: dto.alias?.trim() || null } : {}),
+        ...(dto.name !== undefined
+          ? { name: this.encryption.encrypt(dto.name.trim()) ?? dto.name.trim() }
+          : {}),
+        ...(dto.alias !== undefined
+          ? { alias: this.encryption.encrypt(dto.alias?.trim() || null) ?? null }
+          : {}),
         ...(dto.openingDate !== undefined
           ? { openingDate: new Date(dto.openingDate) }
           : {}),
@@ -172,19 +193,29 @@ export class AccountsService {
           ? { openingBalanceType: dto.openingBalanceType }
           : {}),
         ...(dto.groupName !== undefined
-          ? { groupName: dto.groupName.trim() }
+          ? {
+              groupName:
+                this.encryption.encrypt(dto.groupName.trim()) ??
+                dto.groupName.trim(),
+            }
           : {}),
         ...(dto.commission !== undefined ? { commission: dto.commission } : {}),
-        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+        ...(dto.notes !== undefined
+          ? { notes: this.encryption.encrypt(dto.notes?.trim() || null) ?? null }
+          : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });
+    return this.encryption.decryptAccount(updated);
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId?: string) {
     const existing = await this.prisma.account.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Account not found');
+    }
+    if (userId) {
+      await this.companyAccess.assertCompanyAccess(userId, existing.companyId);
     }
 
     const txCount = await this.prisma.transaction.count({
@@ -194,12 +225,14 @@ export class AccountsService {
     });
 
     if (txCount > 0) {
-      return this.prisma.account.update({
+      const updated = await this.prisma.account.update({
         where: { id },
         data: { isActive: false },
       });
+      return this.encryption.decryptAccount(updated);
     }
 
-    return this.prisma.account.delete({ where: { id } });
+    const deleted = await this.prisma.account.delete({ where: { id } });
+    return this.encryption.decryptAccount(deleted);
   }
 }

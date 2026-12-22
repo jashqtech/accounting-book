@@ -1,13 +1,20 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CompaniesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: EncryptionService,
+  ) {}
 
-  findAll() {
+  findAll(userId?: string) {
     return this.prisma.company.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        ...(userId ? { users: { some: { userId } } } : {}),
+      },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, isActive: true },
     });
@@ -31,8 +38,8 @@ export class CompaniesService {
       data: {
         companyId: company.id,
         code: '1',
-        name: 'BrokrageA/c',
-        groupName: 'Brokerage',
+        name: this.encryption.encrypt('BrokrageA/c') ?? 'BrokrageA/c',
+        groupName: this.encryption.encrypt('Brokerage') ?? 'Brokerage',
         openingBalance: 0,
         openingBalanceType: 'DR',
       },

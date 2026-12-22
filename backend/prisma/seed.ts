@@ -1,7 +1,9 @@
 import { BalanceType, PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { EncryptionService } from '../src/common/encryption.service';
 
 const prisma = new PrismaClient();
+const encryption = new EncryptionService();
 
 async function main() {
   const shivtom = await prisma.company.upsert({
@@ -81,16 +83,21 @@ async function main() {
 
   for (const company of [shivtom, suraj]) {
     for (const acc of sampleAccounts) {
+      const encryptedName = encryption.encrypt(acc.name) ?? acc.name;
+      const encryptedGroup = encryption.encrypt(acc.groupName) ?? acc.groupName;
       await prisma.account.upsert({
         where: {
           companyId_code: { companyId: company.id, code: acc.code },
         },
-        update: {},
+        update: {
+          name: encryptedName,
+          groupName: encryptedGroup,
+        },
         create: {
           companyId: company.id,
           code: acc.code,
-          name: acc.name,
-          groupName: acc.groupName,
+          name: encryptedName,
+          groupName: encryptedGroup,
           openingBalance: acc.openingBalance,
           openingBalanceType: acc.openingBalanceType,
         },

@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { TransactionStatus } from '@prisma/client';
+import { CompanyAccessService } from '../common/company-access.service';
+import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
@@ -10,9 +12,30 @@ function calculateCommission(amount: number, rate: number): number {
 
 @Injectable()
 export class TransactionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: EncryptionService,
+    private readonly companyAccess: CompanyAccessService,
+  ) {}
+
+  private decryptRecord<
+    T extends {
+      token: string;
+      remarks: string | null;
+      debitAccount: { id: string; code: string; name: string };
+      creditAccount: { id: string; code: string; name: string };
+    },
+  >(tx: T): T {
+    return {
+      ...this.encryption.decryptTransactionText(tx),
+      debitAccount: this.encryption.decryptAccount(tx.debitAccount),
+      creditAccount: this.encryption.decryptAccount(tx.creditAccount),
+    };
+  }
 
   async create(userId: string, dto: CreateTransactionDto) {
+    await this.companyAccess.assertCompanyAccess(userId, dto.companyId);
+
     if (dto.debitAccountId === dto.creditAccountId) {
       throw new BadRequestException('Debit and Credit accounts must be different');
     }
@@ -46,11 +69,11 @@ export class TransactionsService {
     const debitCommission = calculateCommission(convertedAmount, debitRate);
     const creditCommission = calculateCommission(convertedAmount, creditRate);
 
-    return this.prisma.transaction.create({
+    const created = await this.prisma.transaction.create({
       data: {
         companyId: dto.companyId,
         date: dto.date ? new Date(dto.date) : new Date(),
-        token: dto.token.trim(),
+        token: this.encryption.encrypt(dto.token.trim()) ?? dto.token.trim(),
         amount: dto.amount,
         currency,
         exchangeRate,
@@ -61,7 +84,8 @@ export class TransactionsService {
         creditAccountId: dto.creditAccountId,
         creditRate,
         creditCommission,
-        remarks: dto.remarks?.trim() || null,
+        remarks:
+          this.encryption.encrypt(dto.remarks?.trim() || null) ?? null,
         status: dto.status ?? TransactionStatus.PENDING,
         createdById: userId,
       },
@@ -71,9 +95,17 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+    return this.decryptRecord(created);
   }
 
-  async findAll(companyId: string, status?: string, search?: string) {
+  async findAll(
+    userId: string,
+    companyId: string,
+    status?: string,
+    search?: string,
+  ) {
+    await this.companyAccess.assertCompanyAccess(userId, companyId);
+
     const normalizedStatus = status?.toUpperCase();
     const validStatus =
       normalizedStatus === 'APPROVED' ||
@@ -82,24 +114,14 @@ export class TransactionsService {
         ? (normalizedStatus as TransactionStatus)
         : undefined;
 
-    const trimmedSearch = search?.trim();
+    const trimmedSearch = search?.trim().toLowerCase();
 
-    return this.prisma.transaction.findMany({
+    const rows = await this.prisma.transaction.findMany({
       where: {
         companyId,
         ...(validStatus
           ? { status: validStatus }
           : { status: { not: TransactionStatus.DELETED } }),
-        ...(trimmedSearch
-          ? {
-              OR: [
-                { token: { contains: trimmedSearch, mode: 'insensitive' } },
-                { remarks: { contains: trimmedSearch, mode: 'insensitive' } },
-                { debitAccount: { name: { contains: trimmedSearch, mode: 'insensitive' } } },
-                { creditAccount: { name: { contains: trimmedSearch, mode: 'insensitive' } } },
-              ],
-            }
-          : {}),
       },
       orderBy: [{ createdAt: 'desc' }],
       include: {
@@ -108,13 +130,28 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+
+    const decrypted = rows.map((tx) => this.decryptRecord(tx));
+
+    if (!trimmedSearch) {
+      return decrypted;
+    }
+
+    return decrypted.filter(
+      (tx) =>
+        tx.token.toLowerCase().includes(trimmedSearch) ||
+        (tx.remarks?.toLowerCase().includes(trimmedSearch) ?? false) ||
+        tx.debitAccount.name.toLowerCase().includes(trimmedSearch) ||
+        tx.creditAccount.name.toLowerCase().includes(trimmedSearch),
+    );
   }
 
-  async update(id: string, dto: UpdateTransactionDto) {
+  async update(userId: string, id: string, dto: UpdateTransactionDto) {
     const existing = await this.prisma.transaction.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Transaction not found');
     }
+    await this.companyAccess.assertCompanyAccess(userId, existing.companyId);
 
     const nextAmount = dto.amount ?? Number(existing.amount);
     if (nextAmount <= 0) {
@@ -125,6 +162,30 @@ export class TransactionsService {
     const nextCreditAccountId = dto.creditAccountId ?? existing.creditAccountId;
     if (nextDebitAccountId === nextCreditAccountId) {
       throw new BadRequestException('Debit and Credit accounts must be different');
+    }
+
+    if (dto.debitAccountId || dto.creditAccountId) {
+      const [debitAccount, creditAccount] = await Promise.all([
+        this.prisma.account.findFirst({
+          where: {
+            id: nextDebitAccountId,
+            companyId: existing.companyId,
+            isActive: true,
+          },
+        }),
+        this.prisma.account.findFirst({
+          where: {
+            id: nextCreditAccountId,
+            companyId: existing.companyId,
+            isActive: true,
+          },
+        }),
+      ]);
+      if (!debitAccount || !creditAccount) {
+        throw new BadRequestException(
+          'Invalid Debit or Credit account for this company',
+        );
+      }
     }
 
     const nextCurrency =
@@ -151,11 +212,16 @@ export class TransactionsService {
     const debitCommission = calculateCommission(convertedAmount, nextDebitRate);
     const creditCommission = calculateCommission(convertedAmount, nextCreditRate);
 
-    return this.prisma.transaction.update({
+    const updated = await this.prisma.transaction.update({
       where: { id },
       data: {
         ...(dto.date !== undefined ? { date: new Date(dto.date) } : {}),
-        ...(dto.token !== undefined ? { token: dto.token.trim() } : {}),
+        ...(dto.token !== undefined
+          ? {
+              token:
+                this.encryption.encrypt(dto.token.trim()) ?? dto.token.trim(),
+            }
+          : {}),
         amount: nextAmount,
         currency: nextCurrency,
         exchangeRate: nextExchangeRate,
@@ -167,7 +233,10 @@ export class TransactionsService {
         creditRate: nextCreditRate,
         creditCommission,
         ...(dto.remarks !== undefined
-          ? { remarks: dto.remarks?.trim() || null }
+          ? {
+              remarks:
+                this.encryption.encrypt(dto.remarks?.trim() || null) ?? null,
+            }
           : {}),
       },
       include: {
@@ -176,15 +245,17 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+    return this.decryptRecord(updated);
   }
 
-  async updateStatus(id: string, status: TransactionStatus) {
+  async updateStatus(userId: string, id: string, status: TransactionStatus) {
     const existing = await this.prisma.transaction.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Transaction not found');
     }
+    await this.companyAccess.assertCompanyAccess(userId, existing.companyId);
 
-    return this.prisma.transaction.update({
+    const updated = await this.prisma.transaction.update({
       where: { id },
       data: { status },
       include: {
@@ -193,5 +264,6 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+    return this.decryptRecord(updated);
   }
 }

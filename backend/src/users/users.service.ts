@@ -103,6 +103,27 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
+    const nextUsername = dto.username?.trim();
+    const nextEmail = dto.email?.trim().toLowerCase();
+    if (nextUsername || nextEmail) {
+      const conflict = await this.prisma.user.findFirst({
+        where: {
+          id: { not: id },
+          OR: [
+            ...(nextUsername
+              ? [{ username: { equals: nextUsername, mode: 'insensitive' as const } }]
+              : []),
+            ...(nextEmail
+              ? [{ email: { equals: nextEmail, mode: 'insensitive' as const } }]
+              : []),
+          ],
+        },
+      });
+      if (conflict) {
+        throw new ConflictException('Username or email already exists');
+      }
+    }
+
     const passwordHash = dto.password
       ? await bcrypt.hash(dto.password, 10)
       : undefined;

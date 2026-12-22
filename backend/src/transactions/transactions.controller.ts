@@ -23,11 +23,17 @@ export class TransactionsController {
 
   @Get()
   findAll(
+    @Req() req: AuthenticatedRequest,
     @Query('companyId') companyId: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
   ) {
-    return this.transactionsService.findAll(companyId, status, search);
+    return this.transactionsService.findAll(
+      req.user.sub,
+      companyId,
+      status,
+      search,
+    );
   }
 
   @Post()
@@ -36,15 +42,20 @@ export class TransactionsController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTransactionDto) {
-    return this.transactionsService.update(id, dto);
+  update(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: UpdateTransactionDto,
+  ) {
+    return this.transactionsService.update(req.user.sub, id, dto);
   }
 
   @Patch(':id/status')
   updateStatus(
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() dto: UpdateTransactionStatusDto,
   ) {
-    return this.transactionsService.updateStatus(id, dto.status);
+    return this.transactionsService.updateStatus(req.user.sub, id, dto.status);
   }
 }
