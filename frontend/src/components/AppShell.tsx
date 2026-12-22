@@ -2,8 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ReactNode } from 'react';
-import { AuthUser, clearAuthSession, setStoredCompanyId } from '@/lib/api';
+import { ReactNode, useEffect, useState } from 'react';
+import {
+  apiFetch,
+  AuthUser,
+  clearAuthSession,
+  setStoredCompanyId,
+} from '@/lib/api';
+import { fetchWithCache, invalidateCache } from '@/lib/cache';
 import { Select } from '@/components/Select';
 
 interface AppShellProps {
@@ -21,8 +27,33 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [companies, setCompanies] = useState(user.companies);
+
+  useEffect(() => {
+    let active = true;
+    fetchWithCache(
+      `companies:${user.id}`,
+      () => apiFetch<Array<{ id: string; name: string }>>('/companies'),
+      5 * 60_000,
+    )
+      .then((list) => {
+        if (!active) return;
+        setCompanies(list);
+        if (list.length > 0 && !list.some((c) => c.id === activeCompanyId)) {
+          setStoredCompanyId(list[0].id);
+          onCompanyChange(list[0].id);
+        }
+      })
+      .catch(() => {
+        // Fallback to stored user.companies on network error
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id, activeCompanyId, onCompanyChange]);
 
   const handleLogout = () => {
+    invalidateCache();
     clearAuthSession();
     router.push('/login');
   };
@@ -98,7 +129,7 @@ export function AppShell({
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6">
           <div className="flex items-center gap-3">
             <h1 className="text-lg font-semibold text-slate-800">
-              hello, {user.username}
+              Hello, {user.username}
             </h1>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
               {user.role}
@@ -106,7 +137,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-4">
-            {user.companies.length > 0 && (
+            {companies.length > 0 && (
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="company-switcher"
@@ -120,7 +151,7 @@ export function AppShell({
                   onChange={(e) => handleSelectCompany(e.target.value)}
                   className="py-1.5 font-medium"
                 >
-                  {user.companies.map((company) => (
+                  {companies.map((company) => (
                     <option key={company.id} value={company.id}>
                       {company.name}
                     </option>

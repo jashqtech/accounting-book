@@ -1,24 +1,24 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
 import {
   apiFetch,
   AuthUser,
   Company,
   getAuthToken,
-  getStoredCompanyId,
-  getStoredUser,
   ManagedUser,
   saveAuthSession,
 } from '@/lib/api';
 
 export default function AdminUsersPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeCompanyId, setActiveCompanyId] = useState('');
+  const { user, activeCompanyId, setActiveCompanyId } = useAuthSession({
+    requireAdmin: true,
+  });
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -43,44 +43,36 @@ export default function AdminUsersPage() {
   const [newCompanyName, setNewCompanyName] = useState('');
   const [savingCompany, setSavingCompany] = useState(false);
 
-  useEffect(() => {
-    const authToken = getAuthToken();
-    const storedUser = getStoredUser();
-    if (!authToken || !storedUser) {
-      router.replace('/login');
-      return;
-    }
-    if (storedUser.role !== 'ADMIN') {
-      router.replace('/transactions');
-      return;
-    }
-    setUser(storedUser);
-    const storedCompany = getStoredCompanyId();
-    const fallbackCompany = storedUser.companies[0]?.id ?? '';
-    setActiveCompanyId(
-      storedUser.companies.some((c) => c.id === storedCompany)
-        ? (storedCompany as string)
-        : fallbackCompany,
-    );
-  }, [router]);
-
-  const loadCompanies = useCallback(async () => {
+  const loadCompanies = useCallback(async (force = false) => {
     try {
-      const data = await apiFetch<Company[]>('/companies');
+      const cacheKey = 'companies:all';
+      if (force) invalidateCache('companies:');
+      const data = await fetchWithCache(
+        cacheKey,
+        () => apiFetch<Company[]>('/companies'),
+        120_000,
+      );
       setCompanies(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load companies');
     }
   }, []);
 
-  const loadUsers = useCallback(async (searchTerm: string) => {
-    setLoading(true);
+  const loadUsers = useCallback(async (searchTerm: string, force = false) => {
+    const trimmed = searchTerm.trim();
+    const cacheKey = `users:${trimmed}`;
+    if (force) invalidateCache('users:');
+    if (!getCached(cacheKey, 60_000)) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams();
-      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      if (trimmed) params.set('search', trimmed);
       const query = params.toString();
-      const data = await apiFetch<ManagedUser[]>(
-        `/users${query ? `?${query}` : ''}`,
+      const data = await fetchWithCache(
+        cacheKey,
+        () => apiFetch<ManagedUser[]>(`/users${query ? `?${query}` : ''}`),
+        60_000,
       );
       setUsers(data);
     } catch (err) {
@@ -92,11 +84,25 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     if (!user) return;
-    void loadCompanies();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      void loadCompanies();
+    });
+    return () => {
+      active = false;
+    };
   }, [user, loadCompanies]);
 
   useEffect(() => {
     if (!user) return;
+    const trimmed = search.trim();
+    const cacheKey = `users:${trimmed}`;
+    const cached = getCached<ManagedUser[]>(cacheKey, 60_000);
+    if (cached) {
+      Promise.resolve().then(() => setUsers(cached));
+      return;
+    }
     const timer = setTimeout(() => {
       void loadUsers(search);
     }, 150);
@@ -174,8 +180,10 @@ export default function AdminUsersPage() {
           }),
         });
       }
+      invalidateCache('users:');
+      invalidateCache('companies:');
       setUserModalOpen(false);
-      await loadUsers(search);
+      await loadUsers(search, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save user');
     } finally {
@@ -194,14 +202,14 @@ export default function AdminUsersPage() {
       });
       setNewCompanyName('');
       setCompanyModalOpen(false);
-      await loadCompanies();
+      invalidateCache('companies:');
+      await loadCompanies(true);
 
       // Refresh current admin's companies in session so it appears in header switcher
       const token = getAuthToken();
       if (token && user) {
         const updatedProfile = await apiFetch<AuthUser>('/auth/me');
         saveAuthSession(token, updatedProfile);
-        setUser(updatedProfile);
         if (!activeCompanyId) setActiveCompanyId(created.id);
       }
     } catch (err) {
@@ -288,11 +296,8 @@ export default function AdminUsersPage() {
               <tbody className="divide-y divide-neutral-200">
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-3 py-8 text-center text-sm text-neutral-500"
-                    >
-                      Loading users...
+                    <td colSpan={6} className="px-3 py-8 text-center">
+                      <Loader compact message="Loading users..." />
                     </td>
                   </tr>
                 ) : users.length === 0 ? (

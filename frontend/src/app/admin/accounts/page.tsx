@@ -1,18 +1,17 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { DatePicker } from '@/components/DatePicker';
+import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
 import {
   AccountOption,
   apiFetch,
-  AuthUser,
   formatAmount,
   formatIndianNumberInput,
-  getAuthToken,
-  getStoredCompanyId,
-  getStoredUser,
   parseNumericInput,
 } from '@/lib/api';
 
@@ -31,9 +30,9 @@ function todayInputValue(): string {
 }
 
 export default function AdminAccountsPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeCompanyId, setActiveCompanyId] = useState('');
+  const { user, activeCompanyId, setActiveCompanyId } = useAuthSession({
+    requireAdmin: true,
+  });
 
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [search, setSearch] = useState('');
@@ -58,36 +57,24 @@ export default function AdminAccountsPage() {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const authToken = getAuthToken();
-    const storedUser = getStoredUser();
-    if (!authToken || !storedUser) {
-      router.replace('/login');
-      return;
-    }
-    if (storedUser.role !== 'ADMIN') {
-      router.replace('/transactions');
-      return;
-    }
-    setUser(storedUser);
-    const storedCompany = getStoredCompanyId();
-    const fallbackCompany = storedUser.companies[0]?.id ?? '';
-    setActiveCompanyId(
-      storedUser.companies.some((c) => c.id === storedCompany)
-        ? (storedCompany as string)
-        : fallbackCompany,
-    );
-  }, [router]);
-
   const loadAccounts = useCallback(
-    async (companyId: string, searchTerm: string) => {
+    async (companyId: string, searchTerm: string, force = false) => {
       if (!companyId) return;
-      setLoading(true);
+      const trimmed = searchTerm.trim();
+      const cacheKey = `accounts:${companyId}:${trimmed}`;
+      if (force) {
+        invalidateCache(`accounts:${companyId}`);
+      }
+      if (!getCached(cacheKey, 120_000)) {
+        setLoading(true);
+      }
       try {
         const params = new URLSearchParams({ companyId });
-        if (searchTerm.trim()) params.set('search', searchTerm.trim());
-        const data = await apiFetch<AccountOption[]>(
-          `/accounts?${params.toString()}`,
+        if (trimmed) params.set('search', trimmed);
+        const data = await fetchWithCache(
+          cacheKey,
+          () => apiFetch<AccountOption[]>(`/accounts?${params.toString()}`),
+          120_000,
         );
         setAccounts(data);
       } catch (err) {
@@ -103,6 +90,13 @@ export default function AdminAccountsPage() {
 
   useEffect(() => {
     if (!activeCompanyId) return;
+    const trimmed = search.trim();
+    const cacheKey = `accounts:${activeCompanyId}:${trimmed}`;
+    const cached = getCached<AccountOption[]>(cacheKey, 120_000);
+    if (cached) {
+      Promise.resolve().then(() => setAccounts(cached));
+      return;
+    }
     const timer = setTimeout(() => {
       void loadAccounts(activeCompanyId, search);
     }, 150);
@@ -199,8 +193,10 @@ export default function AdminAccountsPage() {
           }),
         });
       }
+      invalidateCache(`accounts:${activeCompanyId}`);
+      invalidateCache(`ledger:${activeCompanyId}`);
       setModalOpen(false);
-      await loadAccounts(activeCompanyId, search);
+      await loadAccounts(activeCompanyId, search, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save account');
     } finally {
@@ -212,7 +208,9 @@ export default function AdminAccountsPage() {
     if (!confirm(`Delete account "${acc.name}"?`)) return;
     try {
       await apiFetch(`/accounts/${acc.id}`, { method: 'DELETE' });
-      await loadAccounts(activeCompanyId, search);
+      invalidateCache(`accounts:${activeCompanyId}`);
+      invalidateCache(`ledger:${activeCompanyId}`);
+      await loadAccounts(activeCompanyId, search, true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to delete account',
@@ -285,11 +283,8 @@ export default function AdminAccountsPage() {
               <tbody className="divide-y divide-neutral-200">
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="px-3 py-8 text-center text-sm text-neutral-500"
-                    >
-                      Loading accounts...
+                    <td colSpan={7} className="px-3 py-8 text-center">
+                      <Loader compact message="Loading accounts..." />
                     </td>
                   </tr>
                 ) : accounts.length === 0 ? (
@@ -417,12 +412,10 @@ export default function AdminAccountsPage() {
                   <label className="mb-1 block text-xs font-medium text-neutral-700">
                     Opening Date <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <DatePicker
                     value={openingDate}
-                    onChange={(e) => setOpeningDate(e.target.value)}
-                    className="w-full cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                    onChange={setOpeningDate}
+                    required
                   />
                 </div>
                 <div>

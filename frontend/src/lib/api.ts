@@ -155,6 +155,7 @@ export function getStoredCompanyId(): string | null {
 export function setStoredCompanyId(companyId: string) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(COMPANY_KEY, companyId);
+  window.dispatchEvent(new Event('accbooks:session'));
 }
 
 export function saveAuthSession(token: string, user: AuthUser) {
@@ -168,6 +169,7 @@ export function saveAuthSession(token: string, user: AuthUser) {
   } else if (user.companies.length > 0) {
     localStorage.setItem(COMPANY_KEY, user.companies[0].id);
   }
+  window.dispatchEvent(new Event('accbooks:session'));
 }
 
 export function clearAuthSession() {
@@ -175,6 +177,7 @@ export function clearAuthSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(COMPANY_KEY);
+  window.dispatchEvent(new Event('accbooks:session'));
 }
 
 export async function apiFetch<T>(
@@ -197,7 +200,7 @@ export async function apiFetch<T>(
 
   if (res.status === 401 && typeof window !== 'undefined' && path !== '/auth/login') {
     clearAuthSession();
-    window.location.href = '/login';
+    window.location.replace('/login');
     throw new Error('Session expired');
   }
 

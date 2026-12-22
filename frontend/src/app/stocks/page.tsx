@@ -1,17 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
 import {
   apiFetch,
-  AuthUser,
   CURRENCY_OPTIONS,
   formatAmount,
-  getAuthToken,
-  getStoredCompanyId,
-  getStoredUser,
   StocksResponse,
 } from '@/lib/api';
 
@@ -22,52 +20,58 @@ function formatDisplayDate(isoDate: string): string {
 }
 
 export default function StocksPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeCompanyId, setActiveCompanyId] = useState('');
+  const { user, activeCompanyId, setActiveCompanyId } = useAuthSession();
   const [currency, setCurrency] = useState('INR');
 
   const [stocks, setStocks] = useState<StocksResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const authToken = getAuthToken();
-    const storedUser = getStoredUser();
-    if (!authToken || !storedUser) {
-      router.replace('/login');
-      return;
-    }
-    setUser(storedUser);
-    const storedCompany = getStoredCompanyId();
-    const fallbackCompany = storedUser.companies[0]?.id ?? '';
-    setActiveCompanyId(
-      storedUser.companies.some((c) => c.id === storedCompany)
-        ? (storedCompany as string)
-        : fallbackCompany,
-    );
-  }, [router]);
-
-  const loadStocks = useCallback(async (companyId: string, curr: string) => {
-    if (!companyId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ companyId, currency: curr });
-      const data = await apiFetch<StocksResponse>(
-        `/reports/stocks?${params.toString()}`,
-      );
-      setStocks(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load stocks');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadStocks = useCallback(
+    async (companyId: string, curr: string, force = false) => {
+      if (!companyId) return;
+      const cacheKey = `stocks:${companyId}:${curr}`;
+      if (force) {
+        invalidateCache(cacheKey);
+      }
+      if (!getCached(cacheKey, 60_000)) {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const params = new URLSearchParams({ companyId, currency: curr });
+        const data = await fetchWithCache(
+          cacheKey,
+          () => apiFetch<StocksResponse>(`/reports/stocks?${params.toString()}`),
+          60_000,
+        );
+        setStocks(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load stocks');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!activeCompanyId) return;
-    void loadStocks(activeCompanyId, currency);
+    let active = true;
+    const cacheKey = `stocks:${activeCompanyId}:${currency}`;
+    const cached = getCached<StocksResponse>(cacheKey, 60_000);
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (cached) {
+        setStocks(cached);
+        setError(null);
+        return;
+      }
+      void loadStocks(activeCompanyId, currency);
+    });
+    return () => {
+      active = false;
+    };
   }, [activeCompanyId, currency, loadStocks]);
 
   const handleExportCsv = () => {
@@ -157,7 +161,7 @@ export default function StocksPage() {
 
               <button
                 type="button"
-                onClick={() => void loadStocks(activeCompanyId, currency)}
+                onClick={() => void loadStocks(activeCompanyId, currency, true)}
                 className="cursor-pointer rounded-lg border border-neutral-300 px-3.5 py-2 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-50"
               >
                 Refresh
@@ -226,11 +230,8 @@ export default function StocksPage() {
               <tbody className="divide-y divide-neutral-200">
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="px-3 py-8 text-center text-sm text-neutral-500"
-                    >
-                      Loading stocks...
+                    <td colSpan={7} className="px-3 py-8 text-center">
+                      <Loader compact message="Loading stocks..." />
                     </td>
                   </tr>
                 ) : !stocks || stocks.rows.length === 0 ? (

@@ -1,19 +1,18 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { DatePicker } from '@/components/DatePicker';
+import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
 import {
   AccountOption,
   apiFetch,
-  AuthUser,
   CURRENCY_OPTIONS,
   formatAmount,
   formatIndianNumberInput,
-  getAuthToken,
-  getStoredCompanyId,
-  getStoredUser,
   parseNumericInput,
   TransactionRecord,
   TransactionStatus,
@@ -72,9 +71,7 @@ function formatDisplayDate(isoDate: string): string {
 }
 
 export default function TransactionsPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeCompanyId, setActiveCompanyId] = useState<string>('');
+  const { user, activeCompanyId, setActiveCompanyId } = useAuthSession();
 
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
@@ -88,6 +85,17 @@ export default function TransactionsPage() {
   const amountInputRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setDate((prev) => prev || todayInputValue());
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [token, setToken] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('INR');
@@ -101,24 +109,6 @@ export default function TransactionsPage() {
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const authToken = getAuthToken();
-    const storedUser = getStoredUser();
-    if (!authToken || !storedUser) {
-      router.replace('/login');
-      return;
-    }
-    setUser(storedUser);
-    setDate(todayInputValue());
-    const storedCompany = getStoredCompanyId();
-    const fallbackCompany = storedUser.companies[0]?.id ?? '';
-    setActiveCompanyId(
-      storedUser.companies.some((c) => c.id === storedCompany)
-        ? (storedCompany as string)
-        : fallbackCompany,
-    );
-  }, [router]);
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -201,8 +191,13 @@ export default function TransactionsPage() {
   const loadAccounts = useCallback(async (companyId: string) => {
     if (!companyId) return;
     try {
-      const data = await apiFetch<AccountOption[]>(
-        `/accounts?companyId=${encodeURIComponent(companyId)}`,
+      const data = await fetchWithCache(
+        `accounts:${companyId}`,
+        () =>
+          apiFetch<AccountOption[]>(
+            `/accounts?companyId=${encodeURIComponent(companyId)}`,
+          ),
+        120_000,
       );
       setAccounts(data);
     } catch (err) {
@@ -211,16 +206,30 @@ export default function TransactionsPage() {
   }, []);
 
   const loadTransactions = useCallback(
-    async (companyId: string, status: StatusFilter, searchTerm: string) => {
+    async (
+      companyId: string,
+      status: StatusFilter,
+      searchTerm: string,
+      force = false,
+    ) => {
       if (!companyId) return;
-      setLoadingList(true);
+      const trimmed = searchTerm.trim();
+      const cacheKey = `transactions:${companyId}:${status}:${trimmed}`;
+      if (force) {
+        invalidateCache(`transactions:${companyId}`);
+      }
+      if (!getCached(cacheKey, 60_000)) {
+        setLoadingList(true);
+      }
       try {
         const params = new URLSearchParams({ companyId });
         if (status !== 'ALL') params.set('status', status);
-        if (searchTerm.trim()) params.set('search', searchTerm.trim());
+        if (trimmed) params.set('search', trimmed);
 
-        const data = await apiFetch<TransactionRecord[]>(
-          `/transactions?${params.toString()}`,
+        const data = await fetchWithCache(
+          cacheKey,
+          () => apiFetch<TransactionRecord[]>(`/transactions?${params.toString()}`),
+          60_000,
         );
         setTransactions(data);
       } catch (err) {
@@ -236,11 +245,25 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     if (!activeCompanyId) return;
-    void loadAccounts(activeCompanyId);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      void loadAccounts(activeCompanyId);
+    });
+    return () => {
+      active = false;
+    };
   }, [activeCompanyId, loadAccounts]);
 
   useEffect(() => {
     if (!activeCompanyId) return;
+    const trimmed = search.trim();
+    const cacheKey = `transactions:${activeCompanyId}:${statusFilter}:${trimmed}`;
+    const cached = getCached<TransactionRecord[]>(cacheKey, 60_000);
+    if (cached) {
+      Promise.resolve().then(() => setTransactions(cached));
+      return;
+    }
     const timer = setTimeout(() => {
       void loadTransactions(activeCompanyId, statusFilter, search);
     }, 150);
@@ -338,8 +361,11 @@ export default function TransactionsPage() {
         });
       }
 
+      invalidateCache(`transactions:${activeCompanyId}`);
+      invalidateCache(`ledger:${activeCompanyId}`);
+      invalidateCache(`stocks:${activeCompanyId}`);
       resetForm();
-      await loadTransactions(activeCompanyId, statusFilter, search);
+      await loadTransactions(activeCompanyId, statusFilter, search, true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to save transaction',
@@ -353,6 +379,12 @@ export default function TransactionsPage() {
     id: string,
     nextStatus: TransactionStatus,
   ) => {
+    if (
+      nextStatus === 'DELETED' &&
+      !confirm('Move this transaction to Deleted?')
+    ) {
+      return;
+    }
     try {
       await apiFetch<TransactionRecord>(`/transactions/${id}/status`, {
         method: 'PATCH',
@@ -361,7 +393,10 @@ export default function TransactionsPage() {
       if (editingId === id && nextStatus === 'DELETED') {
         resetForm();
       }
-      await loadTransactions(activeCompanyId, statusFilter, search);
+      invalidateCache(`transactions:${activeCompanyId}`);
+      invalidateCache(`ledger:${activeCompanyId}`);
+      invalidateCache(`stocks:${activeCompanyId}`);
+      await loadTransactions(activeCompanyId, statusFilter, search, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update status');
     }
@@ -415,8 +450,6 @@ export default function TransactionsPage() {
     return null;
   }
 
-  const parsedAmountValue = parseNumericInput(amount);
-
   return (
     <AppShell
       user={user}
@@ -455,16 +488,10 @@ export default function TransactionsPage() {
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Date
               </label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
-              />
+              <DatePicker value={date} onChange={setDate} required />
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Token (Transaction ID)
               </label>
@@ -478,7 +505,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="md:col-span-3">
               <label className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Amount
               </label>
@@ -535,93 +562,97 @@ export default function TransactionsPage() {
           </div>
 
           {/* Row 2: Debit + Credit */}
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div className="md:col-span-3">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Debit
-              </label>
-              <Select
-                required
-                value={debitAccountId}
-                onChange={(e) => setDebitAccountId(e.target.value)}
-              >
-                <option value="">Select account...</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </Select>
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-12 gap-3">
+              <div className="col-span-5">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Debit
+                </label>
+                <Select
+                  required
+                  value={debitAccountId}
+                  onChange={(e) => setDebitAccountId(e.target.value)}
+                >
+                  <option value="">Select account...</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="col-span-3">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Rate (/1L)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={debitRate}
+                  onChange={(e) => handleDebitRateChange(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                />
+              </div>
+
+              <div className="col-span-4">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Debit Commission
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={debitCommission}
+                  onChange={(e) => handleDebitCommissionChange(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                />
+              </div>
             </div>
 
-            <div className="md:col-span-1">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Rate (/1L)
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={debitRate}
-                onChange={(e) => handleDebitRateChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
-              />
-            </div>
+            <div className="grid grid-cols-12 gap-3">
+              <div className="col-span-5">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Credit
+                </label>
+                <Select
+                  required
+                  value={creditAccountId}
+                  onChange={(e) => setCreditAccountId(e.target.value)}
+                >
+                  <option value="">Select account...</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
 
-            <div className="md:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Debit Commission
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={debitCommission}
-                onChange={(e) => handleDebitCommissionChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
-              />
-            </div>
+              <div className="col-span-3">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Rate (/1L)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={creditRate}
+                  onChange={(e) => handleCreditRateChange(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                />
+              </div>
 
-            <div className="md:col-span-3">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Credit
-              </label>
-              <Select
-                required
-                value={creditAccountId}
-                onChange={(e) => setCreditAccountId(e.target.value)}
-              >
-                <option value="">Select account...</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Rate (/1L)
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={creditRate}
-                onChange={(e) => handleCreditRateChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Credit Commission
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={creditCommission}
-                onChange={(e) => handleCreditCommissionChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
-              />
+              <div className="col-span-4">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Credit Commission
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={creditCommission}
+                  onChange={(e) => handleCreditCommissionChange(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                />
+              </div>
             </div>
           </div>
 
@@ -734,11 +765,8 @@ export default function TransactionsPage() {
               <tbody className="divide-y divide-neutral-200">
                 {loadingList ? (
                   <tr>
-                    <td
-                      colSpan={14}
-                      className="px-3 py-8 text-center text-sm text-neutral-500"
-                    >
-                      Loading transactions...
+                    <td colSpan={14} className="px-3 py-8 text-center">
+                      <Loader compact message="Loading transactions..." />
                     </td>
                   </tr>
                 ) : transactions.length === 0 ? (

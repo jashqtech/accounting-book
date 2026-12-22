@@ -1,17 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
+import { DatePicker } from '@/components/DatePicker';
+import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
+import { useAuthSession } from '@/hooks/useAuthSession';
+import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
 import {
   AccountOption,
   apiFetch,
-  AuthUser,
   formatAmount,
-  getAuthToken,
-  getStoredCompanyId,
-  getStoredUser,
   LedgerResponse,
 } from '@/lib/api';
 
@@ -22,9 +21,7 @@ function formatDisplayDate(isoDate: string): string {
 }
 
 export default function LedgerReportPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeCompanyId, setActiveCompanyId] = useState('');
+  const { user, activeCompanyId, setActiveCompanyId } = useAuthSession();
 
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState('');
@@ -37,28 +34,26 @@ export default function LedgerReportPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const authToken = getAuthToken();
-    const storedUser = getStoredUser();
-    if (!authToken || !storedUser) {
-      router.replace('/login');
-      return;
-    }
-    setUser(storedUser);
-    setFromDate(new Date().toISOString().slice(0, 10));
-    const storedCompany = getStoredCompanyId();
-    const fallbackCompany = storedUser.companies[0]?.id ?? '';
-    setActiveCompanyId(
-      storedUser.companies.some((c) => c.id === storedCompany)
-        ? (storedCompany as string)
-        : fallbackCompany,
-    );
-  }, [router]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setFromDate((prev) => prev || new Date().toISOString().slice(0, 10));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadAccounts = useCallback(async (companyId: string) => {
     if (!companyId) return;
     try {
-      const data = await apiFetch<AccountOption[]>(
-        `/accounts?companyId=${encodeURIComponent(companyId)}`,
+      const data = await fetchWithCache(
+        `accounts:${companyId}`,
+        () =>
+          apiFetch<AccountOption[]>(
+            `/accounts?companyId=${encodeURIComponent(companyId)}`,
+          ),
+        120_000,
       );
       setAccounts(data);
       setSelectedAccountId((prev) =>
@@ -75,19 +70,28 @@ export default function LedgerReportPage() {
       accountId: string,
       from: string,
       to: string,
+      force = false,
     ) => {
       if (!companyId || !accountId) {
         setLedger(null);
         return;
       }
-      setLoading(true);
+      const cacheKey = `ledger:${companyId}:${accountId}:${from}:${to}`;
+      if (force) {
+        invalidateCache(cacheKey);
+      }
+      if (!getCached(cacheKey, 30_000)) {
+        setLoading(true);
+      }
       setError(null);
       try {
         const params = new URLSearchParams({ companyId, accountId });
         if (from) params.set('fromDate', from);
         if (to) params.set('toDate', to);
-        const data = await apiFetch<LedgerResponse>(
-          `/reports/ledger?${params.toString()}`,
+        const data = await fetchWithCache(
+          cacheKey,
+          () => apiFetch<LedgerResponse>(`/reports/ledger?${params.toString()}`),
+          30_000,
         );
         setLedger(data);
       } catch (err) {
@@ -101,12 +105,26 @@ export default function LedgerReportPage() {
 
   useEffect(() => {
     if (!activeCompanyId) return;
-    void loadAccounts(activeCompanyId);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      void loadAccounts(activeCompanyId);
+    });
+    return () => {
+      active = false;
+    };
   }, [activeCompanyId, loadAccounts]);
 
   useEffect(() => {
     if (!activeCompanyId || !selectedAccountId) return;
-    void loadLedger(activeCompanyId, selectedAccountId, fromDate, toDate);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      void loadLedger(activeCompanyId, selectedAccountId, fromDate, toDate);
+    });
+    return () => {
+      active = false;
+    };
   }, [activeCompanyId, selectedAccountId, fromDate, toDate, loadLedger]);
 
   const handleExportCsv = () => {
@@ -217,28 +235,18 @@ export default function LedgerReportPage() {
                 </Select>
               </div>
 
-              <div>
+              <div className="w-40">
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
                   From Date
                 </label>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
-                />
+                <DatePicker value={fromDate} onChange={setFromDate} />
               </div>
 
-              <div>
+              <div className="w-40">
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
                   To Date
                 </label>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
-                />
+                <DatePicker value={toDate} onChange={setToDate} />
               </div>
 
               <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm font-medium text-neutral-700">
@@ -260,6 +268,7 @@ export default function LedgerReportPage() {
                       selectedAccountId,
                       fromDate,
                       toDate,
+                      true,
                     )
                   }
                   className="cursor-pointer rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-50"
@@ -337,9 +346,9 @@ export default function LedgerReportPage() {
                   <tr>
                     <td
                       colSpan={showNarration ? 8 : 7}
-                      className="px-3 py-8 text-center text-sm text-neutral-500"
+                      className="px-3 py-8 text-center"
                     >
-                      Loading ledger...
+                      <Loader compact message="Loading ledger..." />
                     </td>
                   </tr>
                 ) : !ledger ? (
