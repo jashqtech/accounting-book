@@ -41,8 +41,8 @@ export class TransactionsService {
     }
     const convertedAmount = Number((dto.amount * exchangeRate).toFixed(3));
 
-    const debitRate = dto.debitRate ?? 0;
-    const creditRate = dto.creditRate ?? 0;
+    const debitRate = (dto.debitRate ?? 0) * exchangeRate;
+    const creditRate = (dto.creditRate ?? 0) * exchangeRate;
     const debitCommission = calculateCommission(convertedAmount, debitRate);
     const creditCommission = calculateCommission(convertedAmount, creditRate);
 
@@ -101,7 +101,7 @@ export class TransactionsService {
             }
           : {}),
       },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ createdAt: 'desc' }],
       include: {
         debitAccount: { select: { id: true, code: true, name: true } },
         creditAccount: { select: { id: true, code: true, name: true } },
@@ -140,8 +140,14 @@ export class TransactionsService {
     }
     const convertedAmount = Number((nextAmount * nextExchangeRate).toFixed(3));
 
-    const nextDebitRate = dto.debitRate ?? Number(existing.debitRate);
-    const nextCreditRate = dto.creditRate ?? Number(existing.creditRate);
+    const nextDebitRate =
+      dto.debitRate !== undefined
+        ? dto.debitRate * nextExchangeRate
+        : Number(existing.debitRate);
+    const nextCreditRate =
+      dto.creditRate !== undefined
+        ? dto.creditRate * nextExchangeRate
+        : Number(existing.creditRate);
     const debitCommission = calculateCommission(convertedAmount, nextDebitRate);
     const creditCommission = calculateCommission(convertedAmount, nextCreditRate);
 

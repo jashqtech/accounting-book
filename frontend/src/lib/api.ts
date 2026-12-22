@@ -221,7 +221,7 @@ export async function apiFetch<T>(
 
 const indianNumberFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
-  maximumFractionDigits: 3,
+  maximumFractionDigits: 0,
 });
 
 const indianIntegerFormatter = new Intl.NumberFormat('en-IN');

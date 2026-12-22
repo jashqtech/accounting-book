@@ -311,7 +311,7 @@ export default function TransactionsPage() {
       }
 
       const payload = {
-        date: new Date(`${date}T00:00:00`).toISOString(),
+        date: `${date}T00:00:00.000Z`,
         token,
         amount: parsedAmount,
         currency,
@@ -717,7 +717,7 @@ export default function TransactionsPage() {
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600">
                   <th className="px-3 py-2.5">Date</th>
                   <th className="px-3 py-2.5">Token Details</th>
-                  <th className="px-3 py-2.5 text-right">Amount</th>
+                  <th className="px-3 py-2.5 text-right">Amount (INR)</th>
                   <th className="px-3 py-2.5">Debit</th>
                   <th className="px-3 py-2.5 text-right">Rate</th>
                   <th className="px-3 py-2.5 text-right">Commission</th>
@@ -727,13 +727,15 @@ export default function TransactionsPage() {
                   <th className="px-3 py-2.5">Remarks</th>
                   <th className="px-3 py-2.5">Status</th>
                   <th className="px-3 py-2.5 text-right">Actions</th>
+                  <th className="px-3 py-2.5">Currency</th>
+                  <th className="px-3 py-2.5 text-right">FX Rate</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 {loadingList ? (
                   <tr>
                     <td
-                      colSpan={12}
+                      colSpan={14}
                       className="px-3 py-8 text-center text-sm text-neutral-500"
                     >
                       Loading transactions...
@@ -742,7 +744,7 @@ export default function TransactionsPage() {
                 ) : transactions.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={12}
+                      colSpan={14}
                       className="px-3 py-8 text-center text-sm text-neutral-500"
                     >
                       No transactions found.
@@ -758,7 +760,11 @@ export default function TransactionsPage() {
                         {tx.token}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium text-neutral-900">
-                        {formatAmount(tx.amount)}
+                        {formatAmount(
+                          Number(tx.convertedAmount) > 0
+                            ? tx.convertedAmount
+                            : tx.amount,
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-neutral-800">
                         {tx.debitAccount.name}
@@ -866,6 +872,12 @@ export default function TransactionsPage() {
                             </button>
                           </div>
                         )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-neutral-700">
+                        {tx.currency || 'INR'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-600">
+                        {formatAmount(tx.exchangeRate || 1)}
                       </td>
                     </tr>
                   ))
