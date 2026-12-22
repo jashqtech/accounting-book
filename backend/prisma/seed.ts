@@ -32,6 +32,19 @@ async function main() {
     },
   });
 
+  const testAdmin = await prisma.user.upsert({
+    where: { username: 'testadmin' },
+    update: {},
+    create: {
+      username: 'testadmin',
+      email: 'testadmin@accbooks.local',
+      passwordHash: adminHash,
+      transactionPasswordHash: adminHash,
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
+  });
+
   const sampleUser = await prisma.user.upsert({
     where: { username: 'SAM102030' },
     update: {},
@@ -45,7 +58,7 @@ async function main() {
     },
   });
 
-  for (const user of [admin, sampleUser]) {
+  for (const user of [admin, testAdmin, sampleUser]) {
     for (const company of [shivtom, suraj]) {
       await prisma.userCompany.upsert({
         where: {
@@ -85,7 +98,7 @@ async function main() {
     }
   }
 
-  console.log('Seed completed: admin (admin/admin123), user (SAM102030/user123)');
+  console.log('Seed completed: admin (admin/admin123), testadmin (testadmin/admin123), user (SAM102030/user123)');
 }
 
 main()

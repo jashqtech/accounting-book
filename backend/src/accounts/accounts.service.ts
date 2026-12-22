@@ -52,6 +52,12 @@ export class AccountsService {
   }
 
   private async ensureBrokerageAccount(companyId: string) {
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+      select: { id: true },
+    });
+    if (!company) return;
+
     const existing = await this.prisma.account.findFirst({
       where: {
         companyId,
