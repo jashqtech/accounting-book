@@ -70,6 +70,15 @@ function formatDisplayDate(isoDate: string): string {
   return d.toLocaleDateString('en-GB');
 }
 
+function isBrokerageAccount(acc: AccountOption): boolean {
+  const nameLower = acc.name.toLowerCase().replace(/\s+/g, '');
+  return (
+    acc.groupName.toLowerCase() === 'brokerage' ||
+    nameLower === 'brokragea/c' ||
+    nameLower === 'brokeragea/c'
+  );
+}
+
 export default function TransactionsPage() {
   const { user, activeCompanyId, setActiveCompanyId } = useAuthSession();
 
@@ -574,11 +583,13 @@ export default function TransactionsPage() {
                   onChange={(e) => setDebitAccountId(e.target.value)}
                 >
                   <option value="">Select account...</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </option>
-                  ))}
+                  {accounts
+                    .filter((acc) => !isBrokerageAccount(acc))
+                    .map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.name}
+                      </option>
+                    ))}
                 </Select>
               </div>
 
@@ -620,11 +631,13 @@ export default function TransactionsPage() {
                   onChange={(e) => setCreditAccountId(e.target.value)}
                 >
                   <option value="">Select account...</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </option>
-                  ))}
+                  {accounts
+                    .filter((acc) => !isBrokerageAccount(acc))
+                    .map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.name}
+                      </option>
+                    ))}
                 </Select>
               </div>
 

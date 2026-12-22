@@ -256,28 +256,28 @@ export default function AdminAccountsPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
+            <table className="w-full table-fixed border-collapse border border-neutral-200 text-left text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
-                    Account Code
+                  <th className="w-24 border-r border-neutral-200 px-3 py-2.5">
+                    Code
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-48 border-r border-neutral-200 px-3 py-2.5">
                     Account Name
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-36 border-r border-neutral-200 px-3 py-2.5">
                     Group Name
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-36 border-r border-neutral-200 px-3 py-2.5 text-right">
                     Opening Balance
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-28 border-r border-neutral-200 px-3 py-2.5 text-right">
                     Commission
                   </th>
                   <th className="border-r border-neutral-200 px-3 py-2.5">
                     Notes
                   </th>
-                  <th className="px-3 py-2.5 text-right">Action</th>
+                  <th className="w-24 px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
@@ -299,40 +299,66 @@ export default function AdminAccountsPage() {
                 ) : (
                   accounts.map((acc) => (
                     <tr key={acc.id} className="hover:bg-neutral-50/80">
-                      <td className="border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-800">
+                      <td className="truncate border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-800">
                         {acc.code}
                       </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
+                      <td className="truncate border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
                         {acc.name}
                       </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700">
+                      <td className="truncate border-r border-neutral-200 px-3 py-2 text-neutral-700">
                         {acc.groupName}
                       </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-800">
+                      <td className="whitespace-nowrap border-r border-neutral-200 px-3 py-2 text-right font-medium text-neutral-800">
                         {formatAmount(acc.openingBalance ?? 0)}{' '}
                         {acc.openingBalanceType === 'CR' ? 'Cr' : 'Dr'}
                       </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-800">
+                      <td className="whitespace-nowrap border-r border-neutral-200 px-3 py-2 text-right text-neutral-800">
                         {formatAmount(acc.commission ?? 0)}
                       </td>
-                      <td className="max-w-[200px] truncate border-r border-neutral-200 px-3 py-2 text-neutral-600">
+                      <td
+                        title={acc.notes ?? ''}
+                        className="truncate border-r border-neutral-200 px-3 py-2 text-neutral-600"
+                      >
                         {acc.notes ?? ''}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(acc)}
-                          className="mr-3 cursor-pointer font-medium text-neutral-800 hover:underline"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(acc)}
-                          className="cursor-pointer font-medium text-red-600 hover:underline"
-                        >
-                          Delete
-                        </button>
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Edit account"
+                            aria-label={`Edit ${acc.name}`}
+                            onClick={() => openEditModal(acc)}
+                            className="cursor-pointer rounded-md p-1.5 text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              className="h-4 w-4"
+                            >
+                              <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 01-.65-.65z" />
+                              <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete account"
+                            aria-label={`Delete ${acc.name}`}
+                            onClick={() => void handleDelete(acc)}
+                            className="cursor-pointer rounded-md p-1.5 text-red-600 transition hover:bg-red-50 hover:text-red-700"
+                          >
+                            <svg
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              className="h-4 w-4"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

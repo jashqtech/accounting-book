@@ -198,6 +198,7 @@ export default function LedgerReportPage() {
       onCompanyChange={(companyId) => {
         setActiveCompanyId(companyId);
         setSelectedAccountId('');
+        setLedger(null);
       }}
     >
       <div className="space-y-5">
@@ -222,8 +223,13 @@ export default function LedgerReportPage() {
                   Account
                 </label>
                 <Select
+                  autoComplete="off"
                   value={selectedAccountId}
-                  onChange={(e) => setSelectedAccountId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedAccountId(nextId);
+                    if (!nextId) setLedger(null);
+                  }}
                   className="min-w-[200px]"
                 >
                   <option value="">Select account...</option>
@@ -239,14 +245,30 @@ export default function LedgerReportPage() {
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
                   From Date
                 </label>
-                <DatePicker value={fromDate} onChange={setFromDate} />
+                <DatePicker
+                  value={fromDate}
+                  maxDate={toDate || undefined}
+                  onChange={(nextFrom) => {
+                    setFromDate(nextFrom);
+                    if (toDate && nextFrom && nextFrom > toDate) {
+                      setToDate('');
+                    }
+                  }}
+                />
               </div>
 
               <div className="w-40">
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
                   To Date
                 </label>
-                <DatePicker value={toDate} onChange={setToDate} />
+                <DatePicker
+                  value={toDate}
+                  minDate={fromDate || undefined}
+                  onChange={(nextTo) => {
+                    if (fromDate && nextTo && nextTo < fromDate) return;
+                    setToDate(nextTo);
+                  }}
+                />
               </div>
 
               <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm font-medium text-neutral-700">
