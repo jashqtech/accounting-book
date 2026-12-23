@@ -15,6 +15,7 @@ import {
   formatAmount,
   formatDotNumberFromValue,
   formatDotNumberInput,
+  formatFxRate,
   formatSignedDotNumberFromValue,
   formatSignedDotNumberInput,
   parseNumericInput,
@@ -62,6 +63,14 @@ function todayInputValue(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function sanitizePositiveDecimalInput(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const dotIndex = cleaned.indexOf('.');
+  return dotIndex === -1
+    ? cleaned
+    : `${cleaned.slice(0, dotIndex + 1)}${cleaned.slice(dotIndex + 1).replace(/\./g, '')}`;
+}
+
 function getEffectiveBaseAmount(
   amountStr: string,
   currency: string,
@@ -70,7 +79,7 @@ function getEffectiveBaseAmount(
   const amount = parseNumericInput(amountStr);
   if (Number.isNaN(amount) || amount === 0) return 0;
   if (currency === BASE_CURRENCY) return amount;
-  const rate = parseNumericInput(exchangeRateStr);
+  const rate = parseFloat(exchangeRateStr);
   if (Number.isNaN(rate) || rate <= 0) return amount;
   return Number((amount * rate).toFixed(3));
 }
@@ -78,7 +87,7 @@ function getEffectiveBaseAmount(
 function calcCommission(baseAmount: number, rateStr: string): string {
   const rate = parseNumericInput(rateStr);
   if (Number.isNaN(baseAmount) || Number.isNaN(rate) || baseAmount === 0 || rate === 0) {
-    return '0';
+    return '0.000';
   }
   return formatSignedDotNumberFromValue(
     Number(((baseAmount * rate) / 100000).toFixed(3)),
@@ -88,7 +97,7 @@ function calcCommission(baseAmount: number, rateStr: string): string {
 function calcRate(baseAmount: number, commissionStr: string): string {
   const commission = parseNumericInput(commissionStr);
   if (Number.isNaN(baseAmount) || Number.isNaN(commission) || baseAmount === 0 || commission === 0) {
-    return '0';
+    return '0.000';
   }
   return formatSignedDotNumberFromValue(
     Number(((commission * 100000) / baseAmount).toFixed(3)),
@@ -142,11 +151,11 @@ export default function TransactionsPage() {
   const [exchangeRate, setExchangeRate] = useState('1');
   const [fxRates, setFxRates] = useState<Record<string, string>>({});
   const [debitAccountId, setDebitAccountId] = useState('');
-  const [debitRate, setDebitRate] = useState('0');
-  const [debitCommission, setDebitCommission] = useState('0');
+  const [debitRate, setDebitRate] = useState('0.000');
+  const [debitCommission, setDebitCommission] = useState('0.000');
   const [creditAccountId, setCreditAccountId] = useState('');
-  const [creditRate, setCreditRate] = useState('0');
-  const [creditCommission, setCreditCommission] = useState('0');
+  const [creditRate, setCreditRate] = useState('0.000');
+  const [creditCommission, setCreditCommission] = useState('0.000');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,9 +164,9 @@ export default function TransactionsPage() {
     const input = e.target;
     const raw = input.value;
     const cursorPos = input.selectionStart ?? raw.length;
-    const digitsBeforeCursor = raw
-      .slice(0, cursorPos)
-      .replace(/[^0-9,]/g, '').length;
+    const digitsAfterCursor = raw
+      .slice(cursorPos)
+      .replace(/[^0-9]/g, '').length;
 
     const formatted = formatDotNumberInput(raw);
     setAmount(formatted);
@@ -168,18 +177,21 @@ export default function TransactionsPage() {
     requestAnimationFrame(() => {
       const el = amountInputRef.current;
       if (!el) return;
+      if (digitsAfterCursor === 0) {
+        el.setSelectionRange(formatted.length, formatted.length);
+        return;
+      }
       let count = 0;
-      let nextPos = formatted.length;
-      for (let i = 0; i < formatted.length; i++) {
-        if (/[0-9,]/.test(formatted[i])) {
+      let nextPos = 0;
+      for (let i = formatted.length - 1; i >= 0; i--) {
+        if (/[0-9]/.test(formatted[i])) {
           count++;
         }
-        if (count >= digitsBeforeCursor) {
-          nextPos = i + 1;
+        if (count >= digitsAfterCursor) {
+          nextPos = i;
           break;
         }
       }
-      if (digitsBeforeCursor === 0) nextPos = 0;
       el.setSelectionRange(nextPos, nextPos);
     });
   };
@@ -201,9 +213,7 @@ export default function TransactionsPage() {
   const handleCurrencyChange = (nextCurrency: string) => {
     setCurrency(nextCurrency);
     const nextFx =
-      nextCurrency === BASE_CURRENCY
-        ? '1'
-        : formatDotNumberFromValue(fxRates[nextCurrency] ?? '1');
+      nextCurrency === BASE_CURRENCY ? '1' : (fxRates[nextCurrency] ?? '1');
     setExchangeRate(nextFx);
     const baseAmt = getEffectiveBaseAmount(amount, nextCurrency, nextFx);
     setDebitCommission(calcCommission(baseAmt, debitRate));
@@ -211,13 +221,10 @@ export default function TransactionsPage() {
   };
 
   const handleExchangeRateChange = (val: string) => {
-    const formatted = formatDotNumberInput(val);
-    setExchangeRate(formatted);
-    const parsed = parseNumericInput(formatted);
-    if (!Number.isNaN(parsed) && parsed > 0) {
-      persistFxRateForCurrency(currency, String(parsed));
-    }
-    const baseAmt = getEffectiveBaseAmount(amount, currency, formatted);
+    const clean = sanitizePositiveDecimalInput(val);
+    setExchangeRate(clean);
+    persistFxRateForCurrency(currency, clean);
+    const baseAmt = getEffectiveBaseAmount(amount, currency, clean);
     setDebitCommission(calcCommission(baseAmt, debitRate));
     setCreditCommission(calcCommission(baseAmt, creditRate));
   };
@@ -359,11 +366,11 @@ export default function TransactionsPage() {
     setCurrency(BASE_CURRENCY);
     setExchangeRate('1');
     setDebitAccountId('');
-    setDebitRate('0');
-    setDebitCommission('0');
+    setDebitRate('0.000');
+    setDebitCommission('0.000');
     setCreditAccountId('');
-    setCreditRate('0');
-    setCreditCommission('0');
+    setCreditRate('0.000');
+    setCreditCommission('0.000');
     setRemarks('');
     setError(null);
   };
@@ -379,7 +386,7 @@ export default function TransactionsPage() {
     setExchangeRate(
       txCurrency === BASE_CURRENCY
         ? '1'
-        : formatDotNumberFromValue(tx.exchangeRate || '1'),
+        : formatFxRate(tx.exchangeRate || '1'),
     );
     setDebitAccountId(tx.debitAccountId);
     setDebitRate(formatSignedDotNumberFromValue(tx.debitRate || '0'));
@@ -417,7 +424,7 @@ export default function TransactionsPage() {
     setSubmitting(true);
     try {
       const parsedFx =
-        currency === BASE_CURRENCY ? 1 : parseNumericInput(exchangeRate);
+        currency === BASE_CURRENCY ? 1 : parseFloat(exchangeRate);
       if (Number.isNaN(parsedFx) || parsedFx <= 0) {
         setError('Please enter a valid exchange rate greater than 0.');
         setSubmitting(false);
@@ -512,14 +519,14 @@ export default function TransactionsPage() {
     const rows = transactions.map((tx) => [
       formatDisplayDate(tx.date),
       tx.token,
-      formatAmount(tx.amount, 3),
+      formatAmount(tx.amount),
       tx.currency || BASE_CURRENCY,
       tx.debitAccount.name,
-      formatAmount(tx.debitRate, 3),
-      formatAmount(tx.debitCommission, 3),
+      formatAmount(tx.debitRate),
+      formatAmount(tx.debitCommission),
       tx.creditAccount.name,
-      formatAmount(tx.creditRate, 3),
-      formatAmount(tx.creditCommission, 3),
+      formatAmount(tx.creditRate),
+      formatAmount(tx.creditCommission),
       tx.remarks ?? '',
       tx.status,
     ]);
@@ -647,7 +654,6 @@ export default function TransactionsPage() {
                   AED:{' '}
                   {formatAmount(
                     getEffectiveBaseAmount(amount, currency, exchangeRate),
-                    3,
                   )}
                 </p>
               )}
@@ -889,26 +895,25 @@ export default function TransactionsPage() {
                           Number(tx.convertedAmount) > 0
                             ? tx.convertedAmount
                             : tx.amount,
-                          3,
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-neutral-800">
                         {tx.debitAccount.name}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-600">
-                        {formatAmount(tx.debitRate, 3)}
+                        {formatAmount(tx.debitRate)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-700">
-                        {formatAmount(tx.debitCommission, 3)}
+                        {formatAmount(tx.debitCommission)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-neutral-800">
                         {tx.creditAccount.name}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-600">
-                        {formatAmount(tx.creditRate, 3)}
+                        {formatAmount(tx.creditRate)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-700">
-                        {formatAmount(tx.creditCommission, 3)}
+                        {formatAmount(tx.creditCommission)}
                       </td>
                       <td className="max-w-[160px] truncate px-3 py-2.5 text-neutral-600">
                         {tx.remarks ?? ''}
@@ -1003,7 +1008,7 @@ export default function TransactionsPage() {
                         {tx.currency || BASE_CURRENCY}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right text-neutral-600">
-                        {formatAmount(tx.exchangeRate || 1, 6)}
+                        {formatFxRate(tx.exchangeRate || 1)}
                       </td>
                     </tr>
                   ))

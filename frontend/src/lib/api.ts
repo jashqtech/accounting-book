@@ -237,71 +237,70 @@ export async function apiFetch<T>(
   return res.json() as Promise<T>;
 }
 
-function insertSingleThousandDot(intDigits: string): string {
-  if (intDigits.length <= 3) return intDigits;
-  return `${intDigits.slice(0, -3)}.${intDigits.slice(-3)}`;
-}
-
-export function formatAmount(
-  value: string | number,
-  maxDecimals = 3,
-): string {
+/**
+ * Formats a raw stored value (1000 raw units = 1.000 display unit,
+ * 1 raw unit = 0.001 display unit) with always 3 digits after '.'.
+ */
+export function formatAmount(value: string | number): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (Number.isNaN(num)) return '0';
-  const rounded = maxDecimals >= 0 ? Number(num.toFixed(maxDecimals)) : num;
-  const isNegative = rounded < 0;
-  const absStr = String(Math.abs(rounded));
-  const [intPart, decPart] = absStr.split('.');
-  const formattedInt = insertSingleThousandDot(intPart);
-  const result = decPart ? `${formattedInt},${decPart}` : formattedInt;
-  return isNegative && rounded !== 0 ? `-${result}` : result;
+  if (Number.isNaN(num)) return '0.000';
+  const scaled = num / 1000;
+  if (Math.abs(scaled) < 0.0005) return '0.000';
+  return scaled.toFixed(3);
 }
 
+/**
+ * Formats an FX multiplier rate without dividing by 1000 (e.g. 34, 3.67, 0.044).
+ */
+export function formatFxRate(value: string | number): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  if (Number.isNaN(num)) return '1';
+  return String(Number(num.toFixed(6)));
+}
+
+/**
+ * Parses a 3-decimal display string (e.g. "100.000", "6400.000", "0.001", "-0.003")
+ * back into raw numeric units (100000, 6400000, 1, -3).
+ */
 export function parseNumericInput(value: string): number {
-  const cleaned = value.replace(/\./g, '').replace(',', '.').trim();
-  const num = parseFloat(cleaned);
-  return Number.isNaN(num) ? NaN : num;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === '-') return NaN;
+  const isNegative = trimmed.startsWith('-');
+  const digits = trimmed.replace(/[^0-9]/g, '');
+  if (!digits) return NaN;
+  const num = Number(digits);
+  if (Number.isNaN(num)) return NaN;
+  return isNegative ? -num : num;
 }
 
 export function formatDotNumberInput(rawValue: string): string {
-  const stripped = rawValue.replace(/[^0-9,]/g, '');
-  if (!stripped) return '';
-
-  const firstCommaIndex = stripped.indexOf(',');
-  const hasComma = firstCommaIndex !== -1;
-  const intPartRaw = hasComma ? stripped.slice(0, firstCommaIndex) : stripped;
-  const decPartRaw = hasComma
-    ? stripped.slice(firstCommaIndex + 1).replace(/,/g, '')
-    : '';
-
-  const normalizedInt = intPartRaw
-    ? intPartRaw.replace(/^0+(?=\d)/, '')
-    : '0';
-  const formattedInt = insertSingleThousandDot(normalizedInt);
-
-  return hasComma ? `${formattedInt},${decPartRaw}` : formattedInt;
+  const digitsRaw = rawValue.replace(/[^0-9]/g, '');
+  if (!digitsRaw) return '';
+  const strippedLeading = digitsRaw.replace(/^0+/, '');
+  if (!strippedLeading) return '';
+  const padded = strippedLeading.padStart(4, '0');
+  return `${padded.slice(0, -3)}.${padded.slice(-3)}`;
 }
 
 export function formatSignedDotNumberInput(rawValue: string): string {
   const isNegative = rawValue.trimStart().startsWith('-');
-  const formatted = formatDotNumberInput(rawValue);
-  if (!formatted) {
-    return isNegative ? '-' : '';
-  }
+  const digitsRaw = rawValue.replace(/[^0-9]/g, '');
+  if (!digitsRaw) return isNegative ? '-' : '';
+  const strippedLeading = digitsRaw.replace(/^0+/, '');
+  if (!strippedLeading) return isNegative ? '-' : '';
+  const padded = strippedLeading.padStart(4, '0');
+  const formatted = `${padded.slice(0, -3)}.${padded.slice(-3)}`;
   return isNegative ? `-${formatted}` : formatted;
 }
 
 export function formatDotNumberFromValue(value: string | number): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (Number.isNaN(num)) return '';
-  return formatDotNumberInput(String(Math.abs(num)).replace('.', ','));
+  return formatAmount(Math.abs(num));
 }
 
 export function formatSignedDotNumberFromValue(value: string | number): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (Number.isNaN(num)) return '';
-  const absFormatted = formatDotNumberInput(
-    String(Math.abs(num)).replace('.', ','),
-  );
-  return num < 0 ? `-${absFormatted}` : absFormatted;
+  return formatAmount(num);
 }

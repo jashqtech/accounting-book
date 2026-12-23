@@ -104,12 +104,12 @@ export default function StocksPage() {
           'Opening Balance',
           ...(showCurrencyCol ? ['AED'] : []),
           stocks.openingBalance.type === 'Cr'
-            ? formatAmount(stocks.openingBalance.amount, 3)
+            ? formatAmount(stocks.openingBalance.amount)
             : '',
           stocks.openingBalance.type === 'Dr'
-            ? formatAmount(stocks.openingBalance.amount, 3)
+            ? formatAmount(stocks.openingBalance.amount)
             : '',
-          `${formatAmount(stocks.openingBalance.amount, 3)} ${stocks.openingBalance.type}`,
+          `${formatAmount(stocks.openingBalance.amount)} ${stocks.openingBalance.type}`,
         ],
       ]
       : [];
@@ -119,9 +119,9 @@ export default function StocksPage() {
       r.particular,
       r.narration,
       ...(showCurrencyCol ? [r.currency] : []),
-      r.crAmount ? formatAmount(r.crAmount, 3) : '',
-      r.drAmount ? formatAmount(r.drAmount, 3) : '',
-      `${formatAmount(r.balance, 3)} ${r.balanceType}`,
+      r.crAmount ? formatAmount(r.crAmount) : '',
+      r.drAmount ? formatAmount(r.drAmount) : '',
+      `${formatAmount(r.balance)} ${r.balanceType}`,
     ]);
     const totalRow = [
       '',
@@ -129,9 +129,9 @@ export default function StocksPage() {
       '',
       'Total',
       ...(showCurrencyCol ? [''] : []),
-      formatAmount(stocks.totals.crAmount, 3),
-      formatAmount(stocks.totals.drAmount, 3),
-      `${formatAmount(stocks.totals.balance, 3)} ${stocks.totals.balanceType}`,
+      formatAmount(stocks.totals.crAmount),
+      formatAmount(stocks.totals.drAmount),
+      `${formatAmount(stocks.totals.balance)} ${stocks.totals.balanceType}`,
     ];
     const csv = [header, ...openingRow, ...dataRows, totalRow]
       .map((row) =>
@@ -230,7 +230,7 @@ export default function StocksPage() {
                         : 'text-emerald-700'
                   }
                 >
-                  {formatAmount(stocks.totals.balance, 3)}{' '}
+                  {formatAmount(stocks.totals.balance)}{' '}
                   {stocks.totals.balanceType}
                 </span>
               </div>
@@ -310,12 +310,12 @@ export default function StocksPage() {
                           )}
                           <td className="border-r border-neutral-200 px-3 py-2 text-right font-medium text-neutral-800">
                             {stocks.openingBalance.type === 'Cr'
-                              ? formatAmount(stocks.openingBalance.amount, 3)
+                              ? formatAmount(stocks.openingBalance.amount)
                               : ''}
                           </td>
                           <td className="border-r border-neutral-200 px-3 py-2 text-right font-medium text-neutral-800">
                             {stocks.openingBalance.type === 'Dr'
-                              ? formatAmount(stocks.openingBalance.amount, 3)
+                              ? formatAmount(stocks.openingBalance.amount)
                               : ''}
                           </td>
                           <td
@@ -326,7 +326,7 @@ export default function StocksPage() {
                                   : 'text-emerald-700'
                               }`}
                           >
-                            {formatAmount(stocks.openingBalance.amount, 3)}{' '}
+                            {formatAmount(stocks.openingBalance.amount)}{' '}
                             {stocks.openingBalance.type}
                           </td>
                         </tr>
@@ -353,12 +353,12 @@ export default function StocksPage() {
                           )}
                           <td className="border-r border-neutral-200 px-3 py-2 text-right text-neutral-800">
                             {row.crAmount !== 0
-                              ? formatAmount(row.crAmount, 3)
+                              ? formatAmount(row.crAmount)
                               : ''}
                           </td>
                           <td className="border-r border-neutral-200 px-3 py-2 text-right text-neutral-800">
                             {row.drAmount !== 0
-                              ? formatAmount(row.drAmount, 3)
+                              ? formatAmount(row.drAmount)
                               : ''}
                           </td>
                           <td
@@ -369,7 +369,7 @@ export default function StocksPage() {
                                   : 'text-emerald-700'
                               }`}
                           >
-                            {formatAmount(row.balance, 3)} {row.balanceType}
+                            {formatAmount(row.balance)} {row.balanceType}
                           </td>
                         </tr>
                       ))}
@@ -385,10 +385,10 @@ export default function StocksPage() {
                           <td className="border-r border-neutral-200 px-3 py-2.5" />
                         )}
                         <td className="border-r border-neutral-200 px-3 py-2.5 text-right">
-                          {formatAmount(stocks.totals.crAmount, 3)}
+                          {formatAmount(stocks.totals.crAmount)}
                         </td>
                         <td className="border-r border-neutral-200 px-3 py-2.5 text-right">
-                          {formatAmount(stocks.totals.drAmount, 3)}
+                          {formatAmount(stocks.totals.drAmount)}
                         </td>
                         <td
                           className={`whitespace-nowrap px-3 py-2.5 text-right ${stocks.totals.balance === 0
@@ -398,7 +398,7 @@ export default function StocksPage() {
                                 : 'text-emerald-700'
                             }`}
                         >
-                          {formatAmount(stocks.totals.balance, 3)}{' '}
+                          {formatAmount(stocks.totals.balance)}{' '}
                           {stocks.totals.balanceType}
                         </td>
                       </tr>

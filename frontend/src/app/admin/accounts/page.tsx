@@ -123,10 +123,10 @@ export default function AdminAccountsPage() {
     setName('');
     setAlias('');
     setOpeningDate(todayInputValue());
-    setOpeningBalance('0');
+    setOpeningBalance('0.000');
     setOpeningBalanceType('DR');
     setGroupName('Cash Accounts');
-    setCommission('0');
+    setCommission('0.000');
     setNotes('');
     setIsOwnAccount(false);
     setModalOpen(true);
@@ -153,12 +153,12 @@ export default function AdminAccountsPage() {
     setOpeningBalance(
       acc.openingBalance
         ? formatDotNumberFromValue(acc.openingBalance)
-        : '0',
+        : '0.000',
     );
     setOpeningBalanceType(acc.openingBalanceType ?? 'DR');
     setGroupName(acc.groupName);
     setCommission(
-      acc.commission ? formatSignedDotNumberFromValue(acc.commission) : '0',
+      acc.commission ? formatSignedDotNumberFromValue(acc.commission) : '0.000',
     );
     setNotes(acc.notes ?? '');
     setIsOwnAccount(Boolean(acc.isOwnAccount));
