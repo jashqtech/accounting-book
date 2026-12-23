@@ -239,62 +239,59 @@ export default function StocksPage() {
 
 
 
-          {/* No Own Account Callout */}
-          {!loading && stocks && !stocks.ownAccount ? (
-            <div className="">
-
-            </div>
-          ) : (
-            /* Ledger-style Stocks Table */
-            <div className="overflow-x-auto">
-              <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
+          {/* Ledger-style Stocks Table */}
+          <div className="overflow-x-auto">
+            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
+                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                    Tran Id
+                  </th>
+                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                    Date
+                  </th>
+                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                    Particular
+                  </th>
+                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                    Narration
+                  </th>
+                  {showCurrencyCol && (
                     <th className="border-r border-neutral-200 px-3 py-2.5">
-                      Tran Id
+                      Currency
                     </th>
-                    <th className="border-r border-neutral-200 px-3 py-2.5">
-                      Date
-                    </th>
-                    <th className="border-r border-neutral-200 px-3 py-2.5">
-                      Particular
-                    </th>
-                    <th className="border-r border-neutral-200 px-3 py-2.5">
-                      Narration
-                    </th>
-                    {showCurrencyCol && (
-                      <th className="border-r border-neutral-200 px-3 py-2.5">
-                        Currency
-                      </th>
-                    )}
-                    <th className="border-r border-neutral-200 px-3 py-2.5 text-right">
-                      Cr Amount
-                    </th>
-                    <th className="border-r border-neutral-200 px-3 py-2.5 text-right">
-                      Dr Amount
-                    </th>
-                    <th className="px-3 py-2.5 text-right">Balance</th>
+                  )}
+                  <th className="border-r border-neutral-200 px-3 py-2.5 text-right">
+                    Cr Amount
+                  </th>
+                  <th className="border-r border-neutral-200 px-3 py-2.5 text-right">
+                    Dr Amount
+                  </th>
+                  <th className="px-3 py-2.5 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {loading ? (
+                  <tr>
+                    <td colSpan={colCount} className="px-3 py-8 text-center">
+                      <Loader compact message="Loading stocks..." />
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={colCount} className="px-3 py-8 text-center">
-                        <Loader compact message="Loading stocks..." />
-                      </td>
-                    </tr>
-                  ) : !stocks || (!stocks.rows.length && !hasOpeningBalance) ? (
-                    <tr>
-                      <td
-                        colSpan={colCount}
-                        className="px-3 py-8 text-center text-sm text-neutral-500"
-                      >
-                        No approved transactions found for{' '}
-                        {stocks?.ownAccount?.name ?? 'Own Account'} in{' '}
-                        {currency}.
-                      </td>
-                    </tr>
-                  ) : (
+                ) : !stocks || !stocks.ownAccount ? (
+                  <tr>
+                    <td colSpan={colCount} className="px-3 py-8" />
+                  </tr>
+                ) : !stocks.rows.length && !hasOpeningBalance ? (
+                  <tr>
+                    <td
+                      colSpan={colCount}
+                      className="px-3 py-8 text-center text-sm text-neutral-500"
+                    >
+                      No approved transactions found for{' '}
+                      {stocks.ownAccount.name} in {currency}.
+                    </td>
+                  </tr>
+                ) : (
                     <>
                       {hasOpeningBalance && (
                         <tr className="bg-neutral-50/50">
@@ -410,7 +407,6 @@ export default function StocksPage() {
                 </tbody>
               </table>
             </div>
-          )}
         </div>
       </div>
     </AppShell>
