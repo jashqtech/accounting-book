@@ -2,11 +2,12 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatePicker } from '@/components/DatePicker';
 import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
-import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
+import { fetchWithCache, getCached, invalidateCache, setCached } from '@/lib/cache';
 import {
   AccountOption,
   apiFetch,
@@ -60,6 +61,11 @@ export default function AdminAccountsPage() {
   const [notes, setNotes] = useState('');
   const [isOwnAccount, setIsOwnAccount] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AccountOption | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [animatedAccountId, setAnimatedAccountId] = useState<string | null>(
+    null,
+  );
 
   const isBrokerageSelection =
     groupName.toLowerCase() === 'brokerage' ||
@@ -71,14 +77,20 @@ export default function AdminAccountsPage() {
   );
 
   const loadAccounts = useCallback(
-    async (companyId: string, searchTerm: string, force = false) => {
+    async (
+      companyId: string,
+      searchTerm: string,
+      options?: { force?: boolean; silent?: boolean },
+    ) => {
       if (!companyId) return;
+      const force = options?.force ?? false;
+      const silent = options?.silent ?? false;
       const trimmed = searchTerm.trim();
       const cacheKey = `accounts:${companyId}:${trimmed}`;
       if (force) {
         invalidateCache(`accounts:${companyId}`);
       }
-      if (!getCached(cacheKey, 120_000)) {
+      if (!silent && !getCached(cacheKey, 120_000)) {
         setLoading(true);
       }
       try {
@@ -91,11 +103,15 @@ export default function AdminAccountsPage() {
         );
         setAccounts(data);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Failed to load accounts',
-        );
+        if (!silent) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load accounts',
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!silent) {
+          setLoading(false);
+        }
       }
     },
     [],
@@ -108,6 +124,12 @@ export default function AdminAccountsPage() {
     const cached = getCached<AccountOption[]>(cacheKey, 120_000);
     if (cached) {
       Promise.resolve().then(() => setAccounts(cached));
+      return;
+    }
+    if (!trimmed) {
+      Promise.resolve().then(() => {
+        void loadAccounts(activeCompanyId, search);
+      });
       return;
     }
     const timer = setTimeout(() => {
@@ -174,26 +196,41 @@ export default function AdminAccountsPage() {
     const parsedCommission = parseNumericInput(commission) || 0;
 
     try {
+      const trimmed = search.trim();
+      const currentCacheKey = `accounts:${activeCompanyId}:${trimmed}`;
+      let savedAcc: AccountOption;
+
       if (editingAccount) {
-        await apiFetch(`/accounts/${editingAccount.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            code,
-            name,
-            alias,
-            openingDate: openingDate
-              ? new Date(`${openingDate}T00:00:00`).toISOString()
-              : undefined,
-            openingBalance: parsedOpeningBalance,
-            openingBalanceType,
-            groupName,
-            commission: parsedCommission,
-            notes,
-            isOwnAccount: isBrokerageSelection ? false : isOwnAccount,
-          }),
+        savedAcc = await apiFetch<AccountOption>(
+          `/accounts/${editingAccount.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              code,
+              name,
+              alias,
+              openingDate: openingDate
+                ? new Date(`${openingDate}T00:00:00`).toISOString()
+                : undefined,
+              openingBalance: parsedOpeningBalance,
+              openingBalanceType,
+              groupName,
+              commission: parsedCommission,
+              notes,
+              isOwnAccount: isBrokerageSelection ? false : isOwnAccount,
+            }),
+          },
+        );
+        invalidateCache(`accounts:${activeCompanyId}`);
+        setAccounts((prev) => {
+          const next = prev
+            .map((a) => (a.id === savedAcc.id ? savedAcc : a))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          setCached(currentCacheKey, next);
+          return next;
         });
       } else {
-        await apiFetch('/accounts', {
+        savedAcc = await apiFetch<AccountOption>('/accounts', {
           method: 'POST',
           body: JSON.stringify({
             companyId: activeCompanyId,
@@ -211,12 +248,23 @@ export default function AdminAccountsPage() {
             isOwnAccount: isBrokerageSelection ? false : isOwnAccount,
           }),
         });
+        invalidateCache(`accounts:${activeCompanyId}`);
+        setAccounts((prev) => {
+          const next = [savedAcc, ...prev].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          );
+          setCached(currentCacheKey, next);
+          return next;
+        });
       }
-      invalidateCache(`accounts:${activeCompanyId}`);
       invalidateCache(`ledger:${activeCompanyId}`);
       invalidateCache(`stocks:${activeCompanyId}`);
+      setAnimatedAccountId(savedAcc.id);
+      setTimeout(() => {
+        setAnimatedAccountId((prev) => (prev === savedAcc.id ? null : prev));
+      }, 1400);
       setModalOpen(false);
-      await loadAccounts(activeCompanyId, search, true);
+      void loadAccounts(activeCompanyId, search, { silent: true, force: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save account');
     } finally {
@@ -224,18 +272,29 @@ export default function AdminAccountsPage() {
     }
   };
 
-  const handleDelete = async (acc: AccountOption) => {
-    if (!confirm(`Delete account "${acc.name}"?`)) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await apiFetch(`/accounts/${acc.id}`, { method: 'DELETE' });
+      await apiFetch(`/accounts/${deleteTarget.id}`, { method: 'DELETE' });
+      const trimmed = search.trim();
+      const currentCacheKey = `accounts:${activeCompanyId}:${trimmed}`;
       invalidateCache(`accounts:${activeCompanyId}`);
       invalidateCache(`ledger:${activeCompanyId}`);
       invalidateCache(`stocks:${activeCompanyId}`);
-      await loadAccounts(activeCompanyId, search, true);
+      setAccounts((prev) => {
+        const next = prev.filter((a) => a.id !== deleteTarget.id);
+        setCached(currentCacheKey, next);
+        return next;
+      });
+      setDeleteTarget(null);
+      void loadAccounts(activeCompanyId, search, { silent: true, force: true });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to delete account',
       );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -319,7 +378,12 @@ export default function AdminAccountsPage() {
                   </tr>
                 ) : (
                   accounts.map((acc) => (
-                    <tr key={acc.id} className="hover:bg-neutral-50/80">
+                    <tr
+                      key={acc.id}
+                      className={`hover:bg-neutral-50/80 ${
+                        animatedAccountId === acc.id ? 'animate-row-enter' : ''
+                      }`}
+                    >
                       <td className="truncate border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-800">
                         {acc.code}
                       </td>
@@ -371,7 +435,7 @@ export default function AdminAccountsPage() {
                             type="button"
                             title="Delete account"
                             aria-label={`Delete ${acc.name}`}
-                            onClick={() => void handleDelete(acc)}
+                            onClick={() => setDeleteTarget(acc)}
                             className="cursor-pointer rounded-md p-1.5 text-red-600 transition hover:bg-red-50 hover:text-red-700"
                           >
                             <svg
@@ -610,6 +674,21 @@ export default function AdminAccountsPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Account"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete "${deleteTarget.name}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        loading={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

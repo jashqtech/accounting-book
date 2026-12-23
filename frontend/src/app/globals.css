@@ -24,3 +24,40 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@keyframes rowEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+    background-color: #ecfdf5;
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: #ecfdf5;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
+}
+
+.animate-row-enter {
+  animation: rowEnter 1.3s ease-out forwards;
+}
+
+@keyframes dialogEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-dialog-enter {
+  animation: dialogEnter 0.14s ease-out forwards;
+}

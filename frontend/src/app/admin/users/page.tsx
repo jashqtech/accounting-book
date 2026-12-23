@@ -103,6 +103,12 @@ export default function AdminUsersPage() {
       Promise.resolve().then(() => setUsers(cached));
       return;
     }
+    if (!trimmed) {
+      Promise.resolve().then(() => {
+        void loadUsers(search);
+      });
+      return;
+    }
     const timer = setTimeout(() => {
       void loadUsers(search);
     }, 150);

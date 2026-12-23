@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
-import { DatePicker } from '@/components/DatePicker';
+import { DateRangePicker } from '@/components/DatePicker';
 import { Loader } from '@/components/Loader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
@@ -35,9 +35,11 @@ export default function LedgerReportPage() {
 
   useEffect(() => {
     let active = true;
+    const today = new Date().toISOString().slice(0, 10);
     Promise.resolve().then(() => {
       if (!active) return;
-      setFromDate((prev) => prev || new Date().toISOString().slice(0, 10));
+      setFromDate((prev) => prev || today);
+      setToDate((prev) => prev || today);
     });
     return () => {
       active = false;
@@ -80,7 +82,7 @@ export default function LedgerReportPage() {
       if (force) {
         invalidateCache(cacheKey);
       }
-      if (!getCached(cacheKey, 30_000)) {
+      if (!force && !getCached(cacheKey, 30_000)) {
         setLoading(true);
       }
       setError(null);
@@ -241,31 +243,15 @@ export default function LedgerReportPage() {
                 </Select>
               </div>
 
-              <div className="w-40">
+              <div className="w-56">
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
-                  From Date
+                  Date
                 </label>
-                <DatePicker
-                  value={fromDate}
-                  maxDate={toDate || undefined}
-                  onChange={(nextFrom) => {
+                <DateRangePicker
+                  fromDate={fromDate}
+                  toDate={toDate}
+                  onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
                     setFromDate(nextFrom);
-                    if (toDate && nextFrom && nextFrom > toDate) {
-                      setToDate('');
-                    }
-                  }}
-                />
-              </div>
-
-              <div className="w-40">
-                <label className="mb-1 block text-xs font-medium text-neutral-700">
-                  To Date
-                </label>
-                <DatePicker
-                  value={toDate}
-                  minDate={fromDate || undefined}
-                  onChange={(nextTo) => {
-                    if (fromDate && nextTo && nextTo < fromDate) return;
                     setToDate(nextTo);
                   }}
                 />

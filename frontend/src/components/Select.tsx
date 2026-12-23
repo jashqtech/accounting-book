@@ -1,15 +1,24 @@
 import { SelectHTMLAttributes } from 'react';
 
+interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  compact?: boolean;
+}
+
 export function Select({
   className = '',
+  compact = false,
   children,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement>) {
+}: SelectProps) {
   return (
     <div className="relative">
       <select
         {...props}
-        className={`w-full cursor-pointer appearance-none rounded-lg border border-neutral-300 bg-white py-2 pl-3 pr-9 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 ${className}`}
+        className={`w-full cursor-pointer appearance-none rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 ${
+          compact
+            ? 'py-1.5 pl-2 pr-6 text-xs'
+            : 'py-2 pl-3 pr-9 text-sm'
+        } ${className}`}
       >
         {children}
       </select>
@@ -17,7 +26,9 @@ export function Select({
         aria-hidden="true"
         viewBox="0 0 20 20"
         fill="currentColor"
-        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-neutral-500 ${
+          compact ? 'right-1.5 h-3.5 w-3.5' : 'right-2.5 h-4 w-4'
+        }`}
       >
         <path
           fillRule="evenodd"

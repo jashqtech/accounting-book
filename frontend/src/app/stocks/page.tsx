@@ -34,7 +34,7 @@ export default function StocksPage() {
       if (force) {
         invalidateCache(`stocks:${companyId}`);
       }
-      if (!getCached(cacheKey, 60_000)) {
+      if (!force && !getCached(cacheKey, 60_000)) {
         setLoading(true);
       }
       setError(null);
