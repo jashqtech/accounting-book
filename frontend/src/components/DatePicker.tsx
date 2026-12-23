@@ -142,7 +142,7 @@ export function DatePicker({
           setOpen((prev) => !prev);
         }}
         className={`flex w-full cursor-pointer items-center justify-between rounded-lg border border-neutral-300 bg-white text-left text-neutral-900 transition hover:border-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 ${
-          compact ? 'gap-1 px-2 py-1.5 text-xs' : 'px-3 py-2 text-sm'
+          compact ? 'gap-1 px-2.5 py-2 text-[13px]' : 'px-3 py-2 text-sm'
         }`}
       >
         <span className={`truncate ${value ? 'text-neutral-900' : 'text-neutral-400'}`}>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   apiFetch,
   AuthUser,
@@ -19,6 +19,31 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+const SIDEBAR_KEY = 'accbooks_sidebar_hidden';
+const SIDEBAR_EVENT = 'accbooks:sidebar';
+
+function subscribeSidebar(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(SIDEBAR_EVENT, callback);
+  return () => window.removeEventListener(SIDEBAR_EVENT, callback);
+}
+
+function getSidebarHiddenSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(SIDEBAR_KEY) === 'true';
+}
+
+function getSidebarServerSnapshot(): boolean {
+  return false;
+}
+
+function toggleSidebarStorage() {
+  if (typeof window === 'undefined') return;
+  const next = localStorage.getItem(SIDEBAR_KEY) !== 'true';
+  localStorage.setItem(SIDEBAR_KEY, String(next));
+  window.dispatchEvent(new Event(SIDEBAR_EVENT));
+}
+
 export function AppShell({
   user,
   activeCompanyId,
@@ -28,6 +53,11 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [companies, setCompanies] = useState(user.companies);
+  const sidebarHidden = useSyncExternalStore(
+    subscribeSidebar,
+    getSidebarHiddenSnapshot,
+    getSidebarServerSnapshot,
+  );
 
   useEffect(() => {
     let active = true;
@@ -69,45 +99,38 @@ export function AppShell({
     { label: 'Ledger Report', href: '/reports/ledger', ready: true },
     ...(user.role === 'ADMIN'
       ? [
-        { label: 'Accounts', href: '/admin/accounts', ready: true },
-        { label: 'Users', href: '/admin/users', ready: true },
-      ]
+          { label: 'Accounts', href: '/admin/accounts', ready: true },
+          { label: 'Users', href: '/admin/users', ready: true },
+        ]
       : []),
   ];
 
   return (
     <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
-      <aside className="flex w-60 shrink-0 flex-col bg-neutral-900 text-neutral-100">
-        <div className="flex h-16 items-center gap-2 border-b border-neutral-800 px-5">
-
-          <span className="text-base font-semibold tracking-wide">ACCOUNTING BOOK</span>
+      <aside
+        aria-hidden={sidebarHidden}
+        className={`flex shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${
+          sidebarHidden ? 'w-0' : 'w-56'
+        }`}
+      >
+        <div className="flex h-16 w-56 shrink-0 items-center justify-between border-b border-neutral-800 px-5">
+          <span className="text-base font-semibold tracking-wide whitespace-nowrap">
+            ACCOUNTING BOOK
+          </span>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="w-56 flex-1 space-y-1 px-3 py-4">
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
             Menu
           </p>
           {navItems.map((item) => {
             const isActive = pathname === item.href;
-            if (!item.ready) {
-              return (
-                <div
-                  key={item.href}
-                  title="Coming next"
-                  className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-neutral-400 opacity-75"
-                >
-                  <span>{item.label}</span>
-                  <span className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-400">
-                    Soon
-                  </span>
-                </div>
-              );
-            }
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`block cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition ${
+                tabIndex={sidebarHidden ? -1 : 0}
+                className={`block cursor-pointer rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
                   isActive
                     ? 'bg-white text-neutral-950 shadow-sm'
                     : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
@@ -119,15 +142,47 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="border-t border-neutral-800 p-4 text-xs text-neutral-400">
+        <div className="w-56 border-t border-neutral-800 p-4 text-xs whitespace-nowrap text-neutral-400">
           Signed in as{' '}
           <span className="font-medium text-neutral-200">{user.role}</span>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6">
+        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleSidebarStorage}
+              title={sidebarHidden ? 'Show menu' : 'Hide menu'}
+              aria-label={sidebarHidden ? 'Show menu' : 'Hide menu'}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                className="h-5 w-5"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+                {sidebarHidden ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M13 9l3 3-3 3"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M16 9l-3 3 3 3"
+                  />
+                )}
+              </svg>
+            </button>
+
             <h1 className="text-lg font-semibold text-slate-800">
               Hello, {user.username}
             </h1>
@@ -170,7 +225,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 p-5">{children}</main>
       </div>
     </div>
   );

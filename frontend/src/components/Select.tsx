@@ -16,7 +16,7 @@ export function Select({
         {...props}
         className={`w-full cursor-pointer appearance-none rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 ${
           compact
-            ? 'py-1.5 pl-2 pr-6 text-xs'
+            ? 'py-2 pl-2.5 pr-6 text-[13px]'
             : 'py-2 pl-3 pr-9 text-sm'
         } ${className}`}
       >

@@ -745,15 +745,15 @@ export default function TransactionsPage() {
           )}
 
           <div className="flex flex-wrap items-end gap-1.5 lg:flex-nowrap">
-            <div className="w-[100px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[114px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Date
               </label>
               <DatePicker compact value={date} onChange={setDate} required />
             </div>
 
-            <div className="min-w-[80px] flex-1">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="min-w-[84px] flex-1">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Token
               </label>
               <input
@@ -762,12 +762,12 @@ export default function TransactionsPage() {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Token / ID"
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[82px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[90px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Amount
               </label>
               <input
@@ -778,12 +778,12 @@ export default function TransactionsPage() {
                 value={amount}
                 onChange={handleAmountChange}
                 placeholder="100.000"
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[64px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[68px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Curr
               </label>
               <Select
@@ -799,8 +799,8 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[50px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[54px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 FX
               </label>
               <input
@@ -810,12 +810,12 @@ export default function TransactionsPage() {
                 value={exchangeRate}
                 onChange={(e) => handleExchangeRateChange(e.target.value)}
                 placeholder="1"
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 disabled:bg-neutral-50 disabled:text-neutral-500"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 disabled:bg-neutral-50 disabled:text-neutral-500"
               />
             </div>
 
-            <div className="min-w-[96px] flex-1">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="min-w-[100px] flex-1">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Debit
               </label>
               <Select
@@ -833,8 +833,8 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[56px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[62px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 D.Rate
               </label>
               <input
@@ -842,12 +842,12 @@ export default function TransactionsPage() {
                 inputMode="decimal"
                 value={debitRate}
                 onChange={(e) => handleDebitRateChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[64px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[70px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 D.Comm
               </label>
               <input
@@ -855,12 +855,12 @@ export default function TransactionsPage() {
                 inputMode="decimal"
                 value={debitCommission}
                 onChange={(e) => handleDebitCommissionChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="min-w-[96px] flex-1">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="min-w-[100px] flex-1">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Credit
               </label>
               <Select
@@ -878,8 +878,8 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[56px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[62px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 C.Rate
               </label>
               <input
@@ -887,12 +887,12 @@ export default function TransactionsPage() {
                 inputMode="decimal"
                 value={creditRate}
                 onChange={(e) => handleCreditRateChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[64px] shrink-0">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="w-[70px] shrink-0">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 C.Comm
               </label>
               <input
@@ -900,12 +900,12 @@ export default function TransactionsPage() {
                 inputMode="decimal"
                 value={creditCommission}
                 onChange={(e) => handleCreditCommissionChange(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="min-w-[74px] flex-1">
-              <label className="mb-1 block text-[11px] font-medium text-neutral-700">
+            <div className="min-w-[80px] flex-1">
+              <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Remarks
               </label>
               <input
@@ -913,18 +913,18 @@ export default function TransactionsPage() {
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Remarks"
-                className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
             {/* 1st icon: Add/Update Entry, 2nd icon: Reset/Cancel */}
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="submit"
                 disabled={submitting}
                 title={editingId ? 'Update Entry' : 'Add Entry'}
                 aria-label={editingId ? 'Update Entry' : 'Add Entry'}
-                className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-lg bg-neutral-900 text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg bg-neutral-900 text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <svg
@@ -974,7 +974,7 @@ export default function TransactionsPage() {
                 onClick={resetForm}
                 title={editingId ? 'Cancel Edit' : 'Reset'}
                 aria-label={editingId ? 'Cancel Edit' : 'Reset'}
-                className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
+                className="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
               >
                 {editingId ? (
                   <svg
@@ -1023,13 +1023,13 @@ export default function TransactionsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={`${transactions.length} records...`}
-                className="w-60 rounded-full border border-neutral-300 px-3.5 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-64 rounded-full border border-neutral-300 px-4 py-1.5 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
               <button
                 type="button"
                 onClick={handleExportCsv}
                 disabled={transactions.length === 0}
-                className="cursor-pointer rounded-lg bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer rounded-lg bg-neutral-800 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 CSV
               </button>
@@ -1060,25 +1060,25 @@ export default function TransactionsPage() {
           </div>
 
           <div className="overflow-x-auto lg:overflow-x-visible">
-            <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-xs lg:min-w-0">
+            <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13px] lg:min-w-0">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold text-neutral-600">
-                  <th className="w-[7.5%] px-1.5 py-2">Date</th>
-                  <th className="w-[9%] px-1.5 py-2">Token</th>
-                  <th className="w-[8.5%] px-1.5 py-2 text-right">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600">
+                  <th className="w-[8%] px-2 py-2.5">Date</th>
+                  <th className="w-[9%] px-2 py-2.5">Token</th>
+                  <th className="w-[8.5%] px-2 py-2.5 text-right">
                     Amt (AED)
                   </th>
-                  <th className="w-[10%] px-1.5 py-2">Debit</th>
-                  <th className="w-[5.5%] px-1.5 py-2 text-right">Rate</th>
-                  <th className="w-[6.5%] px-1.5 py-2 text-right">Comm.</th>
-                  <th className="w-[10%] px-1.5 py-2">Credit</th>
-                  <th className="w-[5.5%] px-1.5 py-2 text-right">Rate</th>
-                  <th className="w-[6.5%] px-1.5 py-2 text-right">Comm.</th>
-                  <th className="w-[9%] px-1.5 py-2">Remarks</th>
-                  <th className="w-[5%] px-1.5 py-2">Curr</th>
-                  <th className="w-[4.5%] px-1.5 py-2 text-right">FX</th>
-                  <th className="w-[7%] px-1.5 py-2">Status</th>
-                  <th className="w-[5.5%] px-1.5 py-2 text-right">Actions</th>
+                  <th className="w-[10%] px-2 py-2.5">Debit</th>
+                  <th className="w-[5.5%] px-2 py-2.5 text-right">Rate</th>
+                  <th className="w-[6.5%] px-2 py-2.5 text-right">Comm.</th>
+                  <th className="w-[10%] px-2 py-2.5">Credit</th>
+                  <th className="w-[5.5%] px-2 py-2.5 text-right">Rate</th>
+                  <th className="w-[6.5%] px-2 py-2.5 text-right">Comm.</th>
+                  <th className="w-[8.5%] px-2 py-2.5">Remarks</th>
+                  <th className="w-[5%] px-2 py-2.5">Curr</th>
+                  <th className="w-[4.5%] px-2 py-2.5 text-right">FX</th>
+                  <th className="w-[7%] px-2 py-2.5">Status</th>
+                  <th className="w-[5.5%] px-2 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
@@ -1105,16 +1105,16 @@ export default function TransactionsPage() {
                         animatedTxId === tx.id ? 'animate-row-enter' : ''
                       }`}
                     >
-                      <td className="whitespace-nowrap px-1.5 py-2 font-medium text-neutral-900">
+                      <td className="whitespace-nowrap px-2 py-2.5 font-medium text-neutral-900">
                         {formatDisplayDate(tx.date)}
                       </td>
                       <td
                         title={tx.token}
-                        className="truncate px-1.5 py-2 font-mono text-[11px] text-neutral-800"
+                        className="truncate px-2 py-2.5 font-mono text-xs text-neutral-800"
                       >
                         {tx.token}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right font-medium text-neutral-900">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right font-medium text-neutral-900">
                         {formatAmount(
                           Number(tx.convertedAmount) > 0
                             ? tx.convertedAmount
@@ -1123,41 +1123,41 @@ export default function TransactionsPage() {
                       </td>
                       <td
                         title={tx.debitAccount.name}
-                        className="truncate px-1.5 py-2 font-medium text-neutral-800"
+                        className="truncate px-2 py-2.5 font-medium text-neutral-800"
                       >
                         {tx.debitAccount.name}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right text-neutral-600">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-neutral-600">
                         {formatAmount(tx.debitRate)}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right text-neutral-700">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-neutral-700">
                         {formatAmount(tx.debitCommission)}
                       </td>
                       <td
                         title={tx.creditAccount.name}
-                        className="truncate px-1.5 py-2 font-medium text-neutral-800"
+                        className="truncate px-2 py-2.5 font-medium text-neutral-800"
                       >
                         {tx.creditAccount.name}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right text-neutral-600">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-neutral-600">
                         {formatAmount(tx.creditRate)}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right text-neutral-700">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-neutral-700">
                         {formatAmount(tx.creditCommission)}
                       </td>
                       <td
                         title={tx.remarks ?? ''}
-                        className="truncate px-1.5 py-2 text-neutral-600"
+                        className="truncate px-2 py-2.5 text-neutral-600"
                       >
                         {tx.remarks ?? ''}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-[11px] font-semibold text-neutral-700">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-xs font-semibold text-neutral-700">
                         {tx.currency || BASE_CURRENCY}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right text-neutral-600">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right text-neutral-600">
                         {formatFxRate(tx.exchangeRate || 1)}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2">
+                      <td className="whitespace-nowrap px-2 py-2.5">
                         {tx.status === 'PENDING' ? (
                           <button
                             type="button"
@@ -1165,13 +1165,13 @@ export default function TransactionsPage() {
                             onClick={() =>
                               void handleStatusChange(tx.id, 'APPROVED')
                             }
-                            className="inline-block cursor-pointer rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 transition hover:bg-emerald-100 hover:text-emerald-800"
+                            className="inline-block cursor-pointer rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 transition hover:bg-emerald-100 hover:text-emerald-800"
                           >
                             PENDING
                           </button>
                         ) : (
                           <span
-                            className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               tx.status === 'APPROVED'
                                 ? 'bg-emerald-100 text-emerald-700'
                                 : 'bg-red-100 text-red-700'
@@ -1181,7 +1181,7 @@ export default function TransactionsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-1.5 py-2 text-right">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right">
                         {tx.status === 'DELETED' ? (
                           <button
                             type="button"
@@ -1189,12 +1189,12 @@ export default function TransactionsPage() {
                             onClick={() =>
                               void handleStatusChange(tx.id, 'PENDING')
                             }
-                            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-medium text-neutral-800 transition hover:bg-neutral-100"
+                            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-neutral-300 px-1.5 py-0.5 text-xs font-medium text-neutral-800 transition hover:bg-neutral-100"
                           >
                             <svg
                               viewBox="0 0 20 20"
                               fill="currentColor"
-                              className="h-3 w-3"
+                              className="h-3.5 w-3.5"
                             >
                               <path
                                 fillRule="evenodd"
@@ -1205,7 +1205,7 @@ export default function TransactionsPage() {
                             Restore
                           </button>
                         ) : (
-                          <div className="inline-flex items-center gap-0.5">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               title="Edit entry"
@@ -1216,7 +1216,7 @@ export default function TransactionsPage() {
                               <svg
                                 viewBox="0 0 20 20"
                                 fill="currentColor"
-                                className="h-3.5 w-3.5"
+                                className="h-4 w-4"
                               >
                                 <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 01-.65-.65z" />
                                 <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
@@ -1234,7 +1234,7 @@ export default function TransactionsPage() {
                               <svg
                                 viewBox="0 0 20 20"
                                 fill="currentColor"
-                                className="h-3.5 w-3.5"
+                                className="h-4 w-4"
                               >
                                 <path
                                   fillRule="evenodd"
