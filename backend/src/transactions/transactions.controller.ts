@@ -36,6 +36,14 @@ export class TransactionsController {
     );
   }
 
+  @Get('fx-rates')
+  getFxRates(
+    @Req() req: AuthenticatedRequest,
+    @Query('companyId') companyId: string,
+  ) {
+    return this.transactionsService.getFxRates(req.user.sub, companyId);
+  }
+
   @Post()
   create(@Req() req: AuthenticatedRequest, @Body() dto: CreateTransactionDto) {
     return this.transactionsService.create(req.user.sub, dto);

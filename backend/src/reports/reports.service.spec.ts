@@ -161,7 +161,7 @@ describe('ReportsService - Own Account Stocks', () => {
       creditAccountId: string;
     },
   ) {
-    const currency = overrides.currency ?? 'INR';
+    const currency = overrides.currency ?? 'AED';
     const exchangeRate = overrides.exchangeRate ?? 1;
     const convertedAmount =
       overrides.convertedAmount ?? Number((overrides.amount * exchangeRate).toFixed(3));
@@ -196,7 +196,7 @@ describe('ReportsService - Own Account Stocks', () => {
       creditAccountId: 'acc-2',
     });
 
-    const result = await service.getStocks('comp-1', 'INR');
+    const result = await service.getStocks('comp-1', 'AED');
     expect(result.ownAccount).toBeNull();
     expect(result.rows).toEqual([]);
     expect(result.currencySummaries).toEqual([]);
@@ -274,7 +274,7 @@ describe('ReportsService - Own Account Stocks', () => {
       status: TransactionStatus.DELETED,
     });
 
-    const result = await service.getStocks('comp-1', 'INR');
+    const result = await service.getStocks('comp-1', 'AED');
     expect(result.ownAccount).toEqual({
       id: 'own-1',
       code: '100',
@@ -309,7 +309,7 @@ describe('ReportsService - Own Account Stocks', () => {
     });
   });
 
-  it('shows per-currency stocks accurately and computes ALL in INR equivalent', async () => {
+  it('shows per-currency stocks accurately and computes ALL in AED equivalent', async () => {
     addAccount({
       id: 'own-1',
       code: '100',
@@ -320,47 +320,47 @@ describe('ReportsService - Own Account Stocks', () => {
     });
     addAccount({ id: 'party-a', code: '201', name: 'Dubai Desk' });
 
-    // INR inward: +5,000 INR
+    // AED inward: +5,000 AED
     addTx({
-      id: 'tx-inr-1',
+      id: 'tx-aed-1',
       date: new Date('2026-12-20T00:00:00.000Z'),
-      token: 'INR-1',
+      token: 'AED-1',
       amount: 5000,
-      currency: 'INR',
+      currency: 'AED',
       exchangeRate: 1,
       convertedAmount: 5000,
       debitAccountId: 'own-1',
       creditAccountId: 'party-a',
     });
 
-    // USD inward: +1,000 USD @ 85 = 85,000 INR, with 85 INR (= 1 USD) debitCommission
+    // USD inward: +1,000 USD @ 3.67 = 3,670 AED, with 3.67 AED (= 1 USD) debitCommission
     addTx({
       id: 'tx-usd-1',
       date: new Date('2026-12-21T00:00:00.000Z'),
       token: 'USD-1',
       amount: 1000,
       currency: 'USD',
-      exchangeRate: 85,
-      convertedAmount: 85000,
+      exchangeRate: 3.67,
+      convertedAmount: 3670,
       debitAccountId: 'own-1',
-      debitCommission: 85,
+      debitCommission: 3.67,
       creditAccountId: 'party-a',
     });
 
-    // USD outward: -250 USD @ 85 = 21,250 INR, 0 commission
+    // USD outward: -250 USD @ 3.67 = 917.5 AED, 0 commission
     addTx({
       id: 'tx-usd-2',
       date: new Date('2026-12-22T00:00:00.000Z'),
       token: 'USD-2',
       amount: 250,
       currency: 'USD',
-      exchangeRate: 85,
-      convertedAmount: 21250,
+      exchangeRate: 3.67,
+      convertedAmount: 917.5,
       debitAccountId: 'party-a',
       creditAccountId: 'own-1',
     });
 
-    // Check USD view: opening balance is 0 (INR opening balance is not added to USD)
+    // Check USD view: opening balance is 0 (AED opening balance is not added to USD)
     const usdStocks = await service.getStocks('comp-1', 'USD');
     expect(usdStocks.currency).toBe('USD');
     expect(usdStocks.openingBalance).toEqual({ amount: 0, type: 'Dr' });
@@ -376,10 +376,10 @@ describe('ReportsService - Own Account Stocks', () => {
       balanceType: 'Dr',
     });
 
-    // Currency summaries present in response regardless of selected filter
+    // Currency summaries present in response regardless of selected filter (AED first)
     expect(usdStocks.currencySummaries).toEqual([
       {
-        currency: 'INR',
+        currency: 'AED',
         balance: 15000, // 10000 opening + 5000
         balanceType: 'Dr',
         totalDr: 5000,
@@ -396,15 +396,15 @@ describe('ReportsService - Own Account Stocks', () => {
       },
     ]);
 
-    // Check ALL (INR Equivalent) view: 10,000 + 5,000 + (85,000 - 85) - 21,250 = 78,665 Dr
+    // Check ALL (AED Equivalent) view: 10,000 + 5,000 + (3,670 - 3.67) - 917.5 = 17,748.83 Dr
     const allStocks = await service.getStocks('comp-1', 'ALL');
     expect(allStocks.currency).toBe('ALL');
     expect(allStocks.openingBalance).toEqual({ amount: 10000, type: 'Dr' });
     expect(allStocks.rows).toHaveLength(3);
     expect(allStocks.totals).toEqual({
-      drAmount: 89915, // 5000 + 84915
-      crAmount: 21250,
-      balance: 78665,
+      drAmount: 8666.33, // 5000 + 3666.33
+      crAmount: 917.5,
+      balance: 17748.83,
       balanceType: 'Dr',
     });
   });
@@ -424,14 +424,14 @@ describe('ReportsService - Own Account Stocks', () => {
       id: 'tx-1',
       token: 'TKN-1',
       amount: 1000,
-      currency: 'AED',
-      exchangeRate: 23,
+      currency: 'EUR',
+      exchangeRate: 4,
       debitAccountId: 'party-a',
       creditAccountId: 'own-1',
     });
 
-    const aedStocks = await service.getStocks('comp-1', 'AED');
-    expect(aedStocks.totals).toEqual({
+    const eurStocks = await service.getStocks('comp-1', 'EUR');
+    expect(eurStocks.totals).toEqual({
       drAmount: 0,
       crAmount: 1000,
       balance: 1000,

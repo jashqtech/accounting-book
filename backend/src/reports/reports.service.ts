@@ -422,9 +422,9 @@ export class ReportsService {
         ? Number(ownAccount.openingBalance)
         : -Number(ownAccount.openingBalance);
 
-    // Account opening balance is denominated in INR, so it applies to INR and ALL (INR-equivalent) views.
+    // Account opening balance is denominated in AED, so it applies to AED and ALL (AED-equivalent) views.
     const openingSigned =
-      !normalizedCurrency || normalizedCurrency === 'INR'
+      !normalizedCurrency || normalizedCurrency === 'AED'
         ? accountOpeningSigned
         : 0;
 
@@ -449,7 +449,7 @@ export class ReportsService {
       { signed: number; totalDr: number; totalCr: number; count: number }
     >();
     if (accountOpeningSigned !== 0) {
-      currencyMap.set('INR', {
+      currencyMap.set('AED', {
         signed: accountOpeningSigned,
         totalDr: 0,
         totalCr: 0,
@@ -464,7 +464,7 @@ export class ReportsService {
 
     for (const rawTx of rawTransactions) {
       const tx = this.encryption.decryptTransactionText(rawTx);
-      const txCurrency = (tx.currency || 'INR').trim().toUpperCase();
+      const txCurrency = (tx.currency || 'AED').trim().toUpperCase();
 
       // Update per-currency summary in native currency
       const nativeAmounts = this.computeOwnAccountAmounts(
@@ -538,8 +538,8 @@ export class ReportsService {
       currencyMap.entries(),
     )
       .sort(([a], [b]) => {
-        if (a === 'INR') return -1;
-        if (b === 'INR') return 1;
+        if (a === 'AED') return -1;
+        if (b === 'AED') return 1;
         return a.localeCompare(b);
       })
       .map(([curr, entry]) => ({

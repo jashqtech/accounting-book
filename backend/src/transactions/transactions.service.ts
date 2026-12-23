@@ -1,14 +1,17 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { TransactionStatus } from '@prisma/client';
+import { Prisma, TransactionStatus } from '@prisma/client';
 import { CompanyAccessService } from '../common/company-access.service';
 import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
+
+const BASE_CURRENCY = 'AED';
 
 function calculateCommission(amount: number, rate: number): number {
   return Number(((amount * rate) / 100000).toFixed(3));
@@ -16,6 +19,8 @@ function calculateCommission(amount: number, rate: number): number {
 
 @Injectable()
 export class TransactionsService {
+  private readonly logger = new Logger(TransactionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly encryption: EncryptionService,
@@ -35,6 +40,66 @@ export class TransactionsService {
       debitAccount: this.encryption.decryptAccount(tx.debitAccount),
       creditAccount: this.encryption.decryptAccount(tx.creditAccount),
     };
+  }
+
+  private async upsertCompanyFxRate(
+    companyId: string,
+    currency: string,
+    exchangeRate: number,
+  ): Promise<void> {
+    if (currency === BASE_CURRENCY || exchangeRate <= 0) {
+      return;
+    }
+    try {
+      await this.prisma.companyCurrencyRate.upsert({
+        where: { companyId_currency: { companyId, currency } },
+        update: { exchangeRate },
+        create: { companyId, currency, exchangeRate },
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2021'
+      ) {
+        this.logger.warn(
+          'company_currency_rates table missing; run `npx prisma db push` to persist FX rates in DB',
+        );
+        return;
+      }
+      throw err;
+    }
+  }
+
+  async getFxRates(
+    userId: string,
+    companyId: string,
+  ): Promise<Record<string, number>> {
+    await this.companyAccess.assertCompanyAccess(userId, companyId);
+    try {
+      const rows = await this.prisma.companyCurrencyRate.findMany({
+        where: { companyId },
+        select: { currency: true, exchangeRate: true },
+      });
+      const rates: Record<string, number> = {};
+      for (const row of rows) {
+        const val = Number(row.exchangeRate);
+        if (row.currency && val > 0) {
+          rates[row.currency] = val;
+        }
+      }
+      return rates;
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2021'
+      ) {
+        this.logger.warn(
+          'company_currency_rates table missing; returning empty FX rates until `npx prisma db push` is run',
+        );
+        return {};
+      }
+      throw err;
+    }
   }
 
   async create(userId: string, dto: CreateTransactionDto) {
@@ -73,8 +138,9 @@ export class TransactionsService {
       );
     }
 
-    const currency = dto.currency?.trim().toUpperCase() || 'INR';
-    const exchangeRate = currency === 'INR' ? 1 : (dto.exchangeRate ?? 1);
+    const currency = dto.currency?.trim().toUpperCase() || BASE_CURRENCY;
+    const exchangeRate =
+      currency === BASE_CURRENCY ? 1 : (dto.exchangeRate ?? 1);
     if (exchangeRate <= 0) {
       throw new BadRequestException('Exchange rate must be greater than 0');
     }
@@ -110,6 +176,7 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+    await this.upsertCompanyFxRate(dto.companyId, currency, exchangeRate);
     return this.decryptRecord(created);
   }
 
@@ -209,10 +276,10 @@ export class TransactionsService {
 
     const nextCurrency =
       dto.currency !== undefined
-        ? dto.currency.trim().toUpperCase() || 'INR'
+        ? dto.currency.trim().toUpperCase() || BASE_CURRENCY
         : existing.currency;
     const nextExchangeRate =
-      nextCurrency === 'INR'
+      nextCurrency === BASE_CURRENCY
         ? 1
         : (dto.exchangeRate ?? Number(existing.exchangeRate));
     if (nextExchangeRate <= 0) {
@@ -266,6 +333,18 @@ export class TransactionsService {
         createdBy: { select: { id: true, username: true } },
       },
     });
+    const rateChanged =
+      dto.exchangeRate !== undefined &&
+      Number(dto.exchangeRate) !== Number(existing.exchangeRate);
+    const currencyChanged =
+      dto.currency !== undefined && nextCurrency !== existing.currency;
+    if (rateChanged || currencyChanged) {
+      await this.upsertCompanyFxRate(
+        existing.companyId,
+        nextCurrency,
+        nextExchangeRate,
+      );
+    }
     return this.decryptRecord(updated);
   }
 

@@ -21,7 +21,7 @@ function formatDisplayDate(isoDate: string): string {
 
 export default function StocksPage() {
   const { user, activeCompanyId, setActiveCompanyId } = useAuthSession();
-  const [currency, setCurrency] = useState('INR');
+  const [currency, setCurrency] = useState('AED');
 
   const [stocks, setStocks] = useState<StocksResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -102,7 +102,7 @@ export default function StocksPage() {
           '',
           'Opening Balance',
           'Opening Balance',
-          ...(showCurrencyCol ? ['INR'] : []),
+          ...(showCurrencyCol ? ['AED'] : []),
           stocks.openingBalance.type === 'Cr'
             ? formatAmount(stocks.openingBalance.amount, 3)
             : '',
@@ -183,7 +183,7 @@ export default function StocksPage() {
                   onChange={(e) => setCurrency(e.target.value)}
                   className="min-w-[200px]"
                 >
-                  <option value="ALL">All Currencies (INR Eq.)</option>
+                  <option value="ALL">All Currencies (AED Eq.)</option>
                   {CURRENCY_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.label}
@@ -220,7 +220,7 @@ export default function StocksPage() {
             {stocks?.ownAccount && (
               <div className="text-sm font-semibold text-neutral-700">
                 Total Balance (
-                {stocks.currency === 'ALL' ? 'ALL in INR' : stocks.currency}) :{' '}
+                {stocks.currency === 'ALL' ? 'ALL in AED' : stocks.currency}) :{' '}
                 <span
                   className={
                     stocks.totals.balance === 0
@@ -305,7 +305,7 @@ export default function StocksPage() {
                           </td>
                           {showCurrencyCol && (
                             <td className="border-r border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-600">
-                              INR
+                              AED
                             </td>
                           )}
                           <td className="border-r border-neutral-200 px-3 py-2 text-right font-medium text-neutral-800">

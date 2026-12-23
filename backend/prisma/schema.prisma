@@ -24,14 +24,15 @@ enum TransactionStatus {
 }
 
 model Company {
-  id           String        @id @default(cuid())
-  name         String        @unique
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  users        UserCompany[]
-  accounts     Account[]
-  transactions Transaction[]
+  id            String                @id @default(cuid())
+  name          String                @unique
+  isActive      Boolean               @default(true)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  users         UserCompany[]
+  accounts      Account[]
+  transactions  Transaction[]
+  currencyRates CompanyCurrencyRate[]
 
   @@map("companies")
 }
@@ -95,7 +96,7 @@ model Transaction {
   date             DateTime          @default(now())
   token            String
   amount           Decimal           @db.Decimal(15, 3)
-  currency         String            @default("INR")
+  currency         String            @default("AED")
   exchangeRate     Decimal           @default(1) @db.Decimal(15, 6)
   convertedAmount  Decimal           @default(0) @db.Decimal(15, 3)
   debitAccountId   String
@@ -117,4 +118,17 @@ model Transaction {
   @@index([debitAccountId])
   @@index([creditAccountId])
   @@map("transactions")
+}
+
+model CompanyCurrencyRate {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  currency     String
+  exchangeRate Decimal  @db.Decimal(15, 6)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([companyId, currency])
+  @@index([companyId])
+  @@map("company_currency_rates")
 }

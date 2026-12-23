@@ -11,7 +11,10 @@ import {
   AccountOption,
   apiFetch,
   formatAmount,
-  formatIndianNumberInput,
+  formatDotNumberFromValue,
+  formatDotNumberInput,
+  formatSignedDotNumberFromValue,
+  formatSignedDotNumberInput,
   parseNumericInput,
 } from '@/lib/api';
 
@@ -149,12 +152,14 @@ export default function AdminAccountsPage() {
     );
     setOpeningBalance(
       acc.openingBalance
-        ? formatIndianNumberInput(String(acc.openingBalance))
+        ? formatDotNumberFromValue(acc.openingBalance)
         : '0',
     );
     setOpeningBalanceType(acc.openingBalanceType ?? 'DR');
     setGroupName(acc.groupName);
-    setCommission(acc.commission ?? '0');
+    setCommission(
+      acc.commission ? formatSignedDotNumberFromValue(acc.commission) : '0',
+    );
     setNotes(acc.notes ?? '');
     setIsOwnAccount(Boolean(acc.isOwnAccount));
     setModalOpen(true);
@@ -166,7 +171,7 @@ export default function AdminAccountsPage() {
     setSaving(true);
 
     const parsedOpeningBalance = parseNumericInput(openingBalance) || 0;
-    const parsedCommission = parseFloat(commission) || 0;
+    const parsedCommission = parseNumericInput(commission) || 0;
 
     try {
       if (editingAccount) {
@@ -477,7 +482,7 @@ export default function AdminAccountsPage() {
                     required
                     value={openingBalance}
                     onChange={(e) =>
-                      setOpeningBalance(formatIndianNumberInput(e.target.value))
+                      setOpeningBalance(formatDotNumberInput(e.target.value))
                     }
                     placeholder="Enter Opening Balance"
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
@@ -526,11 +531,13 @@ export default function AdminAccountsPage() {
                     Commission <span className="text-red-500">*</span>
                   </label>
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     required
                     value={commission}
-                    onChange={(e) => setCommission(e.target.value)}
+                    onChange={(e) =>
+                      setCommission(formatSignedDotNumberInput(e.target.value))
+                    }
                     placeholder="Enter commission"
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
                   />
