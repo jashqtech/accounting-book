@@ -121,15 +121,6 @@ function formatDisplayDate(isoDate: string): string {
   return d.toLocaleDateString('en-GB');
 }
 
-function isBrokerageAccount(acc: AccountOption): boolean {
-  const nameLower = acc.name.toLowerCase().replace(/\s+/g, '');
-  return (
-    acc.groupName.toLowerCase() === 'brokerage' ||
-    nameLower === 'brokragea/c' ||
-    nameLower === 'brokeragea/c'
-  );
-}
-
 function matchesTransactionFilters(
   tx: TransactionRecord,
   statusFilter: StatusFilter,
@@ -452,13 +443,16 @@ export default function TransactionsPage() {
     return () => clearTimeout(timer);
   }, [activeCompanyId, statusFilter, search, loadTransactions]);
 
-  const resetForm = () => {
+  const resetForm = (options?: { preserveCurrency?: boolean }) => {
+    const preserveCurrency = options?.preserveCurrency ?? false;
     setEditingId(null);
     setDate(todayInputValue());
     setToken('');
     setAmount('');
-    setCurrency(BASE_CURRENCY);
-    setExchangeRate('1');
+    if (!preserveCurrency) {
+      setCurrency(BASE_CURRENCY);
+      setExchangeRate('1');
+    }
     setDebitAccountId('');
     setDebitRate('0.000');
     setDebitCommission('0.000');
@@ -580,7 +574,7 @@ export default function TransactionsPage() {
       }
 
       persistFxRateForCurrency(currency, String(parsedFx));
-      resetForm();
+      resetForm({ preserveCurrency: true });
       // Silent background verification: only updates table if server state differs
       void loadTransactions(activeCompanyId, statusFilter, search, {
         silent: true,
@@ -708,10 +702,6 @@ export default function TransactionsPage() {
     return null;
   }
 
-  const nonBrokerageAccounts = accounts.filter(
-    (acc) => !isBrokerageAccount(acc),
-  );
-
   return (
     <AppShell
       user={user}
@@ -744,15 +734,15 @@ export default function TransactionsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-end gap-1.5 lg:flex-nowrap">
-            <div className="w-[114px] shrink-0">
+          <div className="flex flex-wrap items-end gap-1 xl:flex-nowrap">
+            <div className="w-[104px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Date
               </label>
               <DatePicker compact value={date} onChange={setDate} required />
             </div>
 
-            <div className="min-w-[84px] flex-1">
+            <div className="min-w-[72px] flex-1">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Token
               </label>
@@ -762,11 +752,11 @@ export default function TransactionsPage() {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Token / ID"
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[90px] shrink-0">
+            <div className="w-[82px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Amount
               </label>
@@ -778,11 +768,11 @@ export default function TransactionsPage() {
                 value={amount}
                 onChange={handleAmountChange}
                 placeholder="100.000"
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
-            <div className="w-[68px] shrink-0">
+            <div className="w-[62px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Curr
               </label>
@@ -799,7 +789,7 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[54px] shrink-0">
+            <div className="w-[48px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 FX
               </label>
@@ -814,7 +804,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="min-w-[100px] flex-1">
+            <div className="min-w-[88px] flex-1">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Debit
               </label>
@@ -825,7 +815,7 @@ export default function TransactionsPage() {
                 onChange={(e) => setDebitAccountId(e.target.value)}
               >
                 <option value="">Select...</option>
-                {nonBrokerageAccounts.map((acc) => (
+                {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name}
                   </option>
@@ -833,7 +823,7 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[62px] shrink-0">
+            <div className="w-[56px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 D.Rate
               </label>
@@ -846,9 +836,9 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="w-[70px] shrink-0">
-              <label className="mb-1 block text-xs font-medium text-neutral-700">
-                D.Comm
+            <div className="w-[86px] shrink-0">
+              <label className="mb-1 block whitespace-nowrap text-xs font-medium text-neutral-700">
+                D.Commission
               </label>
               <input
                 type="text"
@@ -859,7 +849,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="min-w-[100px] flex-1">
+            <div className="min-w-[88px] flex-1">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Credit
               </label>
@@ -870,7 +860,7 @@ export default function TransactionsPage() {
                 onChange={(e) => setCreditAccountId(e.target.value)}
               >
                 <option value="">Select...</option>
-                {nonBrokerageAccounts.map((acc) => (
+                {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name}
                   </option>
@@ -878,7 +868,7 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-[62px] shrink-0">
+            <div className="w-[56px] shrink-0">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 C.Rate
               </label>
@@ -891,9 +881,9 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="w-[70px] shrink-0">
-              <label className="mb-1 block text-xs font-medium text-neutral-700">
-                C.Comm
+            <div className="w-[86px] shrink-0">
+              <label className="mb-1 block whitespace-nowrap text-xs font-medium text-neutral-700">
+                C.Commission
               </label>
               <input
                 type="text"
@@ -904,7 +894,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="min-w-[80px] flex-1">
+            <div className="min-w-[70px] flex-1">
               <label className="mb-1 block text-xs font-medium text-neutral-700">
                 Remarks
               </label>
@@ -913,18 +903,18 @@ export default function TransactionsPage() {
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Remarks"
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
+                className="w-full rounded-lg border border-neutral-300 px-2 py-2 text-[13px] text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/15"
               />
             </div>
 
             {/* 1st icon: Add/Update Entry, 2nd icon: Reset/Cancel */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="submit"
                 disabled={submitting}
                 title={editingId ? 'Update Entry' : 'Add Entry'}
                 aria-label={editingId ? 'Update Entry' : 'Add Entry'}
-                className="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg bg-neutral-900 text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-lg bg-neutral-900 text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <svg
@@ -971,10 +961,10 @@ export default function TransactionsPage() {
 
               <button
                 type="button"
-                onClick={resetForm}
+                onClick={() => resetForm()}
                 title={editingId ? 'Cancel Edit' : 'Reset'}
                 aria-label={editingId ? 'Cancel Edit' : 'Reset'}
-                className="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
+                className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
               >
                 {editingId ? (
                   <svg
@@ -1063,20 +1053,24 @@ export default function TransactionsPage() {
             <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13px] lg:min-w-0">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600">
-                  <th className="w-[8%] px-2 py-2.5">Date</th>
-                  <th className="w-[9%] px-2 py-2.5">Token</th>
-                  <th className="w-[8.5%] px-2 py-2.5 text-right">
+                  <th className="w-[7.5%] px-2 py-2.5">Date</th>
+                  <th className="w-[8.5%] px-2 py-2.5">Token</th>
+                  <th className="w-[8%] px-2 py-2.5 text-right">
                     Amt (AED)
                   </th>
-                  <th className="w-[10%] px-2 py-2.5">Debit</th>
-                  <th className="w-[5.5%] px-2 py-2.5 text-right">Rate</th>
-                  <th className="w-[6.5%] px-2 py-2.5 text-right">Comm.</th>
-                  <th className="w-[10%] px-2 py-2.5">Credit</th>
-                  <th className="w-[5.5%] px-2 py-2.5 text-right">Rate</th>
-                  <th className="w-[6.5%] px-2 py-2.5 text-right">Comm.</th>
-                  <th className="w-[8.5%] px-2 py-2.5">Remarks</th>
-                  <th className="w-[5%] px-2 py-2.5">Curr</th>
-                  <th className="w-[4.5%] px-2 py-2.5 text-right">FX</th>
+                  <th className="w-[9.5%] px-2 py-2.5">Debit</th>
+                  <th className="w-[5%] px-2 py-2.5 text-right">Rate</th>
+                  <th className="w-[7.5%] px-2 py-2.5 text-right">
+                    Commission
+                  </th>
+                  <th className="w-[9.5%] px-2 py-2.5">Credit</th>
+                  <th className="w-[5%] px-2 py-2.5 text-right">Rate</th>
+                  <th className="w-[7.5%] px-2 py-2.5 text-right">
+                    Commission
+                  </th>
+                  <th className="w-[8%] px-2 py-2.5">Remarks</th>
+                  <th className="w-[4.5%] px-2 py-2.5">Curr</th>
+                  <th className="w-[4%] px-2 py-2.5 text-right">FX</th>
                   <th className="w-[7%] px-2 py-2.5">Status</th>
                   <th className="w-[5.5%] px-2 py-2.5 text-right">Actions</th>
                 </tr>

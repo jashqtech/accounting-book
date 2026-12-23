@@ -46,26 +46,6 @@ export default function LedgerReportPage() {
     };
   }, []);
 
-  const loadAccounts = useCallback(async (companyId: string) => {
-    if (!companyId) return;
-    try {
-      const data = await fetchWithCache(
-        `accounts:${companyId}`,
-        () =>
-          apiFetch<AccountOption[]>(
-            `/accounts?companyId=${encodeURIComponent(companyId)}`,
-          ),
-        120_000,
-      );
-      setAccounts(data);
-      setSelectedAccountId((prev) =>
-        data.some((a) => a.id === prev) ? prev : '',
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load accounts');
-    }
-  }, []);
-
   const loadLedger = useCallback(
     async (
       companyId: string,
@@ -108,17 +88,46 @@ export default function LedgerReportPage() {
   useEffect(() => {
     if (!activeCompanyId) return;
     let active = true;
-    Promise.resolve().then(() => {
+    Promise.resolve().then(async () => {
       if (!active) return;
-      void loadAccounts(activeCompanyId);
+      setSelectedAccountId('');
+      setLedger(null);
+      setError(null);
+      setAccounts([]);
+      try {
+        const data = await fetchWithCache(
+          `accounts:${activeCompanyId}`,
+          () =>
+            apiFetch<AccountOption[]>(
+              `/accounts?companyId=${encodeURIComponent(activeCompanyId)}`,
+            ),
+          120_000,
+        );
+        if (!active) return;
+        setAccounts(data);
+        setSelectedAccountId((prev) =>
+          data.some((a) => a.id === prev && a.companyId === activeCompanyId)
+            ? prev
+            : '',
+        );
+      } catch (err) {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : 'Failed to load accounts',
+        );
+      }
     });
     return () => {
       active = false;
     };
-  }, [activeCompanyId, loadAccounts]);
+  }, [activeCompanyId]);
 
   useEffect(() => {
     if (!activeCompanyId || !selectedAccountId) return;
+    const isValidAccountForCompany = accounts.some(
+      (a) => a.id === selectedAccountId && a.companyId === activeCompanyId,
+    );
+    if (!isValidAccountForCompany) return;
     let active = true;
     Promise.resolve().then(() => {
       if (!active) return;
@@ -127,7 +136,7 @@ export default function LedgerReportPage() {
     return () => {
       active = false;
     };
-  }, [activeCompanyId, selectedAccountId, fromDate, toDate, loadLedger]);
+  }, [activeCompanyId, selectedAccountId, accounts, fromDate, toDate, loadLedger]);
 
   const handleExportCsv = () => {
     if (!ledger) return;
@@ -200,7 +209,9 @@ export default function LedgerReportPage() {
       onCompanyChange={(companyId) => {
         setActiveCompanyId(companyId);
         setSelectedAccountId('');
+        setAccounts([]);
         setLedger(null);
+        setError(null);
       }}
     >
       <div className="space-y-5">

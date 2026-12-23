@@ -23,7 +23,7 @@ const SIDEBAR_KEY = 'accbooks_sidebar_hidden';
 const SIDEBAR_EVENT = 'accbooks:sidebar';
 
 function subscribeSidebar(callback: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
+  if (typeof window === 'undefined') return () => { };
   window.addEventListener(SIDEBAR_EVENT, callback);
   return () => window.removeEventListener(SIDEBAR_EVENT, callback);
 }
@@ -99,9 +99,9 @@ export function AppShell({
     { label: 'Ledger Report', href: '/reports/ledger', ready: true },
     ...(user.role === 'ADMIN'
       ? [
-          { label: 'Accounts', href: '/admin/accounts', ready: true },
-          { label: 'Users', href: '/admin/users', ready: true },
-        ]
+        { label: 'Accounts', href: '/admin/accounts', ready: true },
+        { label: 'Users', href: '/admin/users', ready: true },
+      ]
       : []),
   ];
 
@@ -109,9 +109,8 @@ export function AppShell({
     <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
       <aside
         aria-hidden={sidebarHidden}
-        className={`flex shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${
-          sidebarHidden ? 'w-0' : 'w-56'
-        }`}
+        className={`flex shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${sidebarHidden ? 'w-0' : 'w-56'
+          }`}
       >
         <div className="flex h-16 w-56 shrink-0 items-center justify-between border-b border-neutral-800 px-5">
           <span className="text-base font-semibold tracking-wide whitespace-nowrap">
@@ -130,11 +129,10 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 tabIndex={sidebarHidden ? -1 : 0}
-                className={`block cursor-pointer rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
-                  isActive
+                className={`block cursor-pointer rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition ${isActive
                     ? 'bg-white text-neutral-950 shadow-sm'
                     : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
-                }`}
+                  }`}
               >
                 {item.label}
               </Link>
@@ -142,10 +140,10 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="w-56 border-t border-neutral-800 p-4 text-xs whitespace-nowrap text-neutral-400">
+        {/* <div className="w-56 border-t border-neutral-800 p-4 text-xs whitespace-nowrap text-neutral-400">
           Signed in as{' '}
           <span className="font-medium text-neutral-200">{user.role}</span>
-        </div>
+        </div> */}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

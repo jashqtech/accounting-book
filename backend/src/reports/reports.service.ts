@@ -233,13 +233,25 @@ export class ReportsService {
           OR: [
             { debitCommission: { not: 0 } },
             { creditCommission: { not: 0 } },
+            { debitAccountId: account.id },
+            { creditAccountId: account.id },
           ],
         },
       });
 
       for (const tx of priorTransactions) {
+        const baseAmount =
+          Number(tx.convertedAmount) > 0
+            ? Number(tx.convertedAmount)
+            : Number(tx.amount);
         const dComm = Number(tx.debitCommission);
         const cComm = Number(tx.creditCommission);
+        if (tx.debitAccountId === account.id) {
+          openingSigned += baseAmount - dComm;
+        }
+        if (tx.creditAccountId === account.id) {
+          openingSigned -= baseAmount + cComm;
+        }
         openingSigned += dComm;
         openingSigned -= cComm;
       }
@@ -257,7 +269,12 @@ export class ReportsService {
               },
             }
           : {}),
-        OR: [{ debitCommission: { not: 0 } }, { creditCommission: { not: 0 } }],
+        OR: [
+          { debitCommission: { not: 0 } },
+          { creditCommission: { not: 0 } },
+          { debitAccountId: account.id },
+          { creditAccountId: account.id },
+        ],
       },
       orderBy: [{ createdAt: 'asc' }],
     });
@@ -271,8 +288,48 @@ export class ReportsService {
       const tx = this.encryption.decryptTransactionText(rawTx);
       const shortTranId = tx.id.slice(-6).toUpperCase();
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
+      const baseAmount =
+        Number(tx.convertedAmount) > 0
+          ? Number(tx.convertedAmount)
+          : Number(tx.amount);
       const dComm = Number(tx.debitCommission);
       const cComm = Number(tx.creditCommission);
+
+      if (tx.debitAccountId === account.id) {
+        const drAmount = Number((baseAmount - dComm).toFixed(3));
+        runningSigned += drAmount;
+        totalDr += drAmount;
+        rows.push({
+          id: `${tx.id}-dr`,
+          tranId: shortTranId,
+          date: tx.date.toISOString(),
+          particular: 'Transaction',
+          narration,
+          brokerage: 0,
+          crAmount: 0,
+          drAmount,
+          balance: Math.abs(Number(runningSigned.toFixed(3))),
+          balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+        });
+      }
+
+      if (tx.creditAccountId === account.id) {
+        const crAmount = Number((baseAmount + cComm).toFixed(3));
+        runningSigned -= crAmount;
+        totalCr += crAmount;
+        rows.push({
+          id: `${tx.id}-cr`,
+          tranId: shortTranId,
+          date: tx.date.toISOString(),
+          particular: 'Transaction',
+          narration,
+          brokerage: 0,
+          crAmount,
+          drAmount: 0,
+          balance: Math.abs(Number(runningSigned.toFixed(3))),
+          balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
+        });
+      }
 
       if (dComm !== 0 || cComm !== 0) {
         // Debit commission: positive -> Dr Amount, negative -> Cr Amount
