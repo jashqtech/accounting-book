@@ -55,4 +55,8 @@ export class CreateAccountDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isOwnAccount?: boolean;
 }

@@ -28,6 +28,7 @@ export interface AccountOption {
   commission: string;
   notes?: string | null;
   isActive?: boolean;
+  isOwnAccount?: boolean;
   companyId: string;
 }
 
@@ -80,9 +81,21 @@ export interface StockRow {
   balanceType: 'Dr' | 'Cr';
 }
 
+export interface CurrencyStockSummary {
+  currency: string;
+  balance: number;
+  balanceType: 'Dr' | 'Cr';
+  totalDr: number;
+  totalCr: number;
+  transactionCount: number;
+}
+
 export interface StocksResponse {
   currency: string;
+  ownAccount: { id: string; code: string; name: string } | null;
+  openingBalance: { amount: number; type: 'Dr' | 'Cr' };
   rows: StockRow[];
+  currencySummaries: CurrencyStockSummary[];
   totals: {
     crAmount: number;
     drAmount: number;
@@ -227,12 +240,28 @@ const indianNumberFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+const indianDecimalFormatters = new Map<number, Intl.NumberFormat>();
+
 const indianIntegerFormatter = new Intl.NumberFormat('en-IN');
 
-export function formatAmount(value: string | number): string {
+export function formatAmount(
+  value: string | number,
+  maxDecimals = 0,
+): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (Number.isNaN(num)) return '0';
-  return indianNumberFormatter.format(num);
+  if (maxDecimals <= 0) {
+    return indianNumberFormatter.format(num);
+  }
+  let formatter = indianDecimalFormatters.get(maxDecimals);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: maxDecimals,
+    });
+    indianDecimalFormatters.set(maxDecimals, formatter);
+  }
+  return formatter.format(num);
 }
 
 export function parseNumericInput(value: string): number {

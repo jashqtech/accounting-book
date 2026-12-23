@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isBrokerageAccount } from '../common/account-helpers';
 import { EncryptionService } from '../common/encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -19,13 +20,26 @@ export interface LedgerRow {
   balanceType: 'Dr' | 'Cr';
 }
 
-function isBrokerageAccount(account: { name: string; groupName: string }) {
-  const nameLower = account.name.toLowerCase().replace(/\s+/g, '');
-  return (
-    nameLower === 'brokragea/c' ||
-    nameLower === 'brokeragea/c' ||
-    account.groupName.toLowerCase() === 'brokerage'
-  );
+export interface StockRow {
+  id: string;
+  tranId: string;
+  date: string;
+  particular: string;
+  narration: string;
+  currency: string;
+  crAmount: number;
+  drAmount: number;
+  balance: number;
+  balanceType: 'Dr' | 'Cr';
+}
+
+export interface CurrencyStockSummary {
+  currency: string;
+  balance: number;
+  balanceType: 'Dr' | 'Cr';
+  totalDr: number;
+  totalCr: number;
+  transactionCount: number;
 }
 
 @Injectable()
@@ -330,90 +344,226 @@ export class ReportsService {
     };
   }
 
+  private computeOwnAccountAmounts(
+    tx: {
+      amount: unknown;
+      convertedAmount: unknown;
+      exchangeRate: unknown;
+      debitAccountId: string;
+      creditAccountId: string;
+      debitCommission: unknown;
+      creditCommission: unknown;
+    },
+    ownAccountId: string,
+    useNativeCurrency: boolean,
+  ): { isDebit: boolean; drAmount: number; crAmount: number } {
+    const txAmount = Number(tx.amount);
+    const exchangeRate =
+      Number(tx.exchangeRate) > 0 ? Number(tx.exchangeRate) : 1;
+    const inrBaseAmount =
+      Number(tx.convertedAmount) > 0
+        ? Number(tx.convertedAmount)
+        : Number((txAmount * exchangeRate).toFixed(3));
+    const dCommInr = Number(tx.debitCommission);
+    const cCommInr = Number(tx.creditCommission);
+
+    const baseAmount = useNativeCurrency ? txAmount : inrBaseAmount;
+    const dComm = useNativeCurrency ? dCommInr / exchangeRate : dCommInr;
+    const cComm = useNativeCurrency ? cCommInr / exchangeRate : cCommInr;
+
+    if (tx.debitAccountId === ownAccountId) {
+      return {
+        isDebit: true,
+        drAmount: Number((baseAmount - dComm).toFixed(3)),
+        crAmount: 0,
+      };
+    }
+
+    return {
+      isDebit: false,
+      drAmount: 0,
+      crAmount: Number((baseAmount + cComm).toFixed(3)),
+    };
+  }
+
   async getStocks(companyId: string, currency?: string) {
     if (!companyId) {
       throw new BadRequestException('companyId is required');
     }
 
     const normalizedCurrency =
-      currency && currency.toUpperCase() !== 'ALL'
+      currency && currency.trim().toUpperCase() !== 'ALL'
         ? currency.trim().toUpperCase()
         : undefined;
 
-    const transactions = await this.prisma.transaction.findMany({
+    const rawOwnAccount = await this.prisma.account.findFirst({
+      where: { companyId, isOwnAccount: true, isActive: true },
+    });
+
+    if (!rawOwnAccount) {
+      return {
+        currency: normalizedCurrency ?? 'ALL',
+        ownAccount: null,
+        openingBalance: { amount: 0, type: 'Dr' as const },
+        rows: [] as StockRow[],
+        currencySummaries: [] as CurrencyStockSummary[],
+        totals: {
+          crAmount: 0,
+          drAmount: 0,
+          balance: 0,
+          balanceType: 'Dr' as const,
+        },
+      };
+    }
+
+    const ownAccount = this.encryption.decryptAccount(rawOwnAccount);
+    const accountOpeningSigned =
+      ownAccount.openingBalanceType === 'DR'
+        ? Number(ownAccount.openingBalance)
+        : -Number(ownAccount.openingBalance);
+
+    // Account opening balance is denominated in INR, so it applies to INR and ALL (INR-equivalent) views.
+    const openingSigned =
+      !normalizedCurrency || normalizedCurrency === 'INR'
+        ? accountOpeningSigned
+        : 0;
+
+    const rawTransactions = await this.prisma.transaction.findMany({
       where: {
         companyId,
         status: 'APPROVED',
-        ...(normalizedCurrency ? { currency: normalizedCurrency } : {}),
+        OR: [
+          { debitAccountId: ownAccount.id },
+          { creditAccountId: ownAccount.id },
+        ],
       },
-      orderBy: [{ createdAt: 'asc' }],
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        debitAccount: { select: { id: true, code: true, name: true } },
+        creditAccount: { select: { id: true, code: true, name: true } },
+      },
     });
 
-    let runningSigned = 0;
+    const currencyMap = new Map<
+      string,
+      { signed: number; totalDr: number; totalCr: number; count: number }
+    >();
+    if (accountOpeningSigned !== 0) {
+      currencyMap.set('INR', {
+        signed: accountOpeningSigned,
+        totalDr: 0,
+        totalCr: 0,
+        count: 0,
+      });
+    }
+
+    let runningSigned = openingSigned;
     let totalCr = 0;
     let totalDr = 0;
-    const rows: Array<{
-      id: string;
-      tranId: string;
-      date: string;
-      particular: string;
-      narration: string;
-      currency: string;
-      crAmount: number;
-      drAmount: number;
-      balance: number;
-      balanceType: 'Dr' | 'Cr';
-    }> = [];
+    const rows: StockRow[] = [];
 
-    for (const rawTx of transactions) {
+    for (const rawTx of rawTransactions) {
       const tx = this.encryption.decryptTransactionText(rawTx);
+      const txCurrency = (tx.currency || 'INR').trim().toUpperCase();
+
+      // Update per-currency summary in native currency
+      const nativeAmounts = this.computeOwnAccountAmounts(
+        tx,
+        ownAccount.id,
+        true,
+      );
+      const summaryEntry = currencyMap.get(txCurrency) ?? {
+        signed: 0,
+        totalDr: 0,
+        totalCr: 0,
+        count: 0,
+      };
+      summaryEntry.signed = Number(
+        (
+          summaryEntry.signed +
+          nativeAmounts.drAmount -
+          nativeAmounts.crAmount
+        ).toFixed(3),
+      );
+      summaryEntry.totalDr = Number(
+        (summaryEntry.totalDr + nativeAmounts.drAmount).toFixed(3),
+      );
+      summaryEntry.totalCr = Number(
+        (summaryEntry.totalCr + nativeAmounts.crAmount).toFixed(3),
+      );
+      summaryEntry.count += 1;
+      currencyMap.set(txCurrency, summaryEntry);
+
+      if (normalizedCurrency && txCurrency !== normalizedCurrency) {
+        continue;
+      }
+
       const shortTranId = tx.id.slice(-6).toUpperCase();
       const narration = tx.remarks ? `${tx.token} (${tx.remarks})` : tx.token;
-      // Specific currency shows original amount; ALL shows convertedAmount (INR)
-      const baseAmount = normalizedCurrency
-        ? Number(tx.amount)
-        : Number(tx.convertedAmount) > 0
-          ? Number(tx.convertedAmount)
-          : Number(tx.amount);
-      const dComm = Number(tx.debitCommission);
-      const cComm = Number(tx.creditCommission);
+      const viewAmounts = normalizedCurrency
+        ? nativeAmounts
+        : this.computeOwnAccountAmounts(tx, ownAccount.id, false);
 
-      const drAmount = Number((baseAmount - dComm).toFixed(3));
-      runningSigned += drAmount;
-      totalDr += drAmount;
+      const counterpartyName = viewAmounts.isDebit
+        ? (this.encryption.decrypt(tx.creditAccount?.name) ??
+          tx.creditAccount?.name)
+        : (this.encryption.decrypt(tx.debitAccount?.name) ??
+          tx.debitAccount?.name);
+
+      runningSigned = Number(
+        (
+          runningSigned +
+          viewAmounts.drAmount -
+          viewAmounts.crAmount
+        ).toFixed(3),
+      );
+      totalDr = Number((totalDr + viewAmounts.drAmount).toFixed(3));
+      totalCr = Number((totalCr + viewAmounts.crAmount).toFixed(3));
+
       rows.push({
-        id: `${tx.id}-s-dr`,
+        id: `${tx.id}-${viewAmounts.isDebit ? 'dr' : 'cr'}`,
         tranId: shortTranId,
         date: tx.date.toISOString(),
-        particular: 'Transaction',
+        particular: counterpartyName || 'Transaction',
         narration,
-        currency: tx.currency,
-        crAmount: 0,
-        drAmount,
-        balance: Math.abs(Number(runningSigned.toFixed(3))),
-        balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
-      });
-
-      const crAmount = Number((baseAmount + cComm).toFixed(3));
-      runningSigned -= crAmount;
-      totalCr += crAmount;
-      rows.push({
-        id: `${tx.id}-s-cr`,
-        tranId: shortTranId,
-        date: tx.date.toISOString(),
-        particular: 'Transaction',
-        narration,
-        currency: tx.currency,
-        crAmount,
-        drAmount: 0,
-        balance: Math.abs(Number(runningSigned.toFixed(3))),
+        currency: txCurrency,
+        crAmount: viewAmounts.crAmount,
+        drAmount: viewAmounts.drAmount,
+        balance: Math.abs(runningSigned),
         balanceType: runningSigned >= 0 ? 'Dr' : 'Cr',
       });
     }
 
+    const currencySummaries: CurrencyStockSummary[] = Array.from(
+      currencyMap.entries(),
+    )
+      .sort(([a], [b]) => {
+        if (a === 'INR') return -1;
+        if (b === 'INR') return 1;
+        return a.localeCompare(b);
+      })
+      .map(([curr, entry]) => ({
+        currency: curr,
+        balance: Math.abs(Number(entry.signed.toFixed(3))),
+        balanceType: entry.signed >= 0 ? ('Dr' as const) : ('Cr' as const),
+        totalDr: entry.totalDr,
+        totalCr: entry.totalCr,
+        transactionCount: entry.count,
+      }));
+
     return {
       currency: normalizedCurrency ?? 'ALL',
+      ownAccount: {
+        id: ownAccount.id,
+        code: ownAccount.code,
+        name: ownAccount.name,
+      },
+      openingBalance: {
+        amount: Math.abs(Number(openingSigned.toFixed(3))),
+        type: openingSigned >= 0 ? ('Dr' as const) : ('Cr' as const),
+      },
       rows,
+      currencySummaries,
       totals: {
         crAmount: Number(totalCr.toFixed(3)),
         drAmount: Number(totalDr.toFixed(3)),

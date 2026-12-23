@@ -272,25 +272,25 @@ export default function AdminUsersPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
+            <table className="w-full table-fixed border-collapse border border-neutral-200 text-left text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-40 border-r border-neutral-200 px-3 py-2.5">
                     User Name
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-24 border-r border-neutral-200 px-3 py-2.5">
                     Role
                   </th>
                   <th className="border-r border-neutral-200 px-3 py-2.5">
                     Companies
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
+                  <th className="w-56 border-r border-neutral-200 px-3 py-2.5">
                     Email
                   </th>
-                  <th className="border-r border-neutral-200 px-3 py-2.5">
-                    Is Active
+                  <th className="w-24 border-r border-neutral-200 px-3 py-2.5">
+                    Status
                   </th>
-                  <th className="px-3 py-2.5 text-right">Action</th>
+                  <th className="w-16 px-2 py-2.5 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
@@ -312,7 +312,7 @@ export default function AdminUsersPage() {
                 ) : (
                   users.map((u) => (
                     <tr key={u.id} className="hover:bg-neutral-50/80">
-                      <td className="border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
+                      <td className="truncate border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
                         {u.username}
                       </td>
                       <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700">
@@ -330,7 +330,10 @@ export default function AdminUsersPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="border-r border-neutral-200 px-3 py-2 text-neutral-700">
+                      <td
+                        title={u.email}
+                        className="truncate border-r border-neutral-200 px-3 py-2 text-neutral-700"
+                      >
                         {u.email}
                       </td>
                       <td className="border-r border-neutral-200 px-3 py-2">
@@ -344,13 +347,22 @@ export default function AdminUsersPage() {
                           {u.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
+                      <td className="whitespace-nowrap px-2 py-2 text-center">
                         <button
                           type="button"
+                          title="Edit user"
+                          aria-label={`Edit ${u.username}`}
                           onClick={() => openEditUserModal(u)}
-                          className="cursor-pointer font-medium text-neutral-800 hover:underline"
+                          className="cursor-pointer rounded-md p-1.5 text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
                         >
-                          Edit
+                          <svg
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            className="h-4 w-4"
+                          >
+                            <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 01-.65-.65z" />
+                            <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
+                          </svg>
                         </button>
                       </td>
                     </tr>

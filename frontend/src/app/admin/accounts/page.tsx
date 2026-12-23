@@ -55,7 +55,17 @@ export default function AdminAccountsPage() {
   const [groupName, setGroupName] = useState('Cash Accounts');
   const [commission, setCommission] = useState('0');
   const [notes, setNotes] = useState('');
+  const [isOwnAccount, setIsOwnAccount] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const isBrokerageSelection =
+    groupName.toLowerCase() === 'brokerage' ||
+    name.toLowerCase().replace(/\s+/g, '') === 'brokragea/c' ||
+    name.toLowerCase().replace(/\s+/g, '') === 'brokeragea/c';
+
+  const existingOwnAccount = accounts.find(
+    (acc) => acc.isOwnAccount && acc.id !== editingAccount?.id,
+  );
 
   const loadAccounts = useCallback(
     async (companyId: string, searchTerm: string, force = false) => {
@@ -115,6 +125,7 @@ export default function AdminAccountsPage() {
     setGroupName('Cash Accounts');
     setCommission('0');
     setNotes('');
+    setIsOwnAccount(false);
     setModalOpen(true);
 
     try {
@@ -145,6 +156,7 @@ export default function AdminAccountsPage() {
     setGroupName(acc.groupName);
     setCommission(acc.commission ?? '0');
     setNotes(acc.notes ?? '');
+    setIsOwnAccount(Boolean(acc.isOwnAccount));
     setModalOpen(true);
   };
 
@@ -172,6 +184,7 @@ export default function AdminAccountsPage() {
             groupName,
             commission: parsedCommission,
             notes,
+            isOwnAccount: isBrokerageSelection ? false : isOwnAccount,
           }),
         });
       } else {
@@ -190,11 +203,13 @@ export default function AdminAccountsPage() {
             groupName,
             commission: parsedCommission,
             notes,
+            isOwnAccount: isBrokerageSelection ? false : isOwnAccount,
           }),
         });
       }
       invalidateCache(`accounts:${activeCompanyId}`);
       invalidateCache(`ledger:${activeCompanyId}`);
+      invalidateCache(`stocks:${activeCompanyId}`);
       setModalOpen(false);
       await loadAccounts(activeCompanyId, search, true);
     } catch (err) {
@@ -210,6 +225,7 @@ export default function AdminAccountsPage() {
       await apiFetch(`/accounts/${acc.id}`, { method: 'DELETE' });
       invalidateCache(`accounts:${activeCompanyId}`);
       invalidateCache(`ledger:${activeCompanyId}`);
+      invalidateCache(`stocks:${activeCompanyId}`);
       await loadAccounts(activeCompanyId, search, true);
     } catch (err) {
       setError(
@@ -302,8 +318,15 @@ export default function AdminAccountsPage() {
                       <td className="truncate border-r border-neutral-200 px-3 py-2 font-mono text-xs text-neutral-800">
                         {acc.code}
                       </td>
-                      <td className="truncate border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
-                        {acc.name}
+                      <td className="border-r border-neutral-200 px-3 py-2 font-medium text-neutral-900">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate">{acc.name}</span>
+                          {acc.isOwnAccount && (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              Own Account
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="truncate border-r border-neutral-200 px-3 py-2 text-neutral-700">
                         {acc.groupName}
@@ -483,7 +506,13 @@ export default function AdminAccountsPage() {
                   </label>
                   <Select
                     value={groupName}
-                    onChange={(e) => setGroupName(e.target.value)}
+                    onChange={(e) => {
+                      const nextGroup = e.target.value;
+                      setGroupName(nextGroup);
+                      if (nextGroup.toLowerCase() === 'brokerage') {
+                        setIsOwnAccount(false);
+                      }
+                    }}
                   >
                     {GROUP_OPTIONS.map((grp) => (
                       <option key={grp} value={grp}>
@@ -506,6 +535,39 @@ export default function AdminAccountsPage() {
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 px-3.5 py-2.5">
+                <label
+                  className={`flex items-start gap-2.5 ${isBrokerageSelection ||
+                      (Boolean(existingOwnAccount) && !isOwnAccount)
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer'
+                    }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isOwnAccount}
+                    disabled={
+                      isBrokerageSelection ||
+                      (Boolean(existingOwnAccount) && !isOwnAccount)
+                    }
+                    onChange={(e) => setIsOwnAccount(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 cursor-pointer accent-neutral-900 disabled:cursor-not-allowed"
+                  />
+                  <div>
+                    <span className="block text-sm font-medium text-neutral-900">
+                      Own Account
+                    </span>
+                    <span className="block text-xs text-neutral-500">
+                      {isBrokerageSelection
+                        ? 'Brokerage account cannot be marked as Own Account.'
+                        : existingOwnAccount
+                          ? `Already assigned to "${existingOwnAccount.name}" (${existingOwnAccount.code}). Uncheck it there first to reassign.`
+                          : ''}
+                    </span>
+                  </div>
+                </label>
               </div>
 
               <div>
