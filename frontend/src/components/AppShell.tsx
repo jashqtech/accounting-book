@@ -106,10 +106,10 @@ export function AppShell({
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-neutral-100 text-neutral-900">
+    <div className="flex h-screen overflow-hidden bg-neutral-100 text-neutral-900 print:block print:h-auto print:overflow-visible print:bg-white">
       <aside
         aria-hidden={sidebarHidden}
-        className={`flex h-full shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${sidebarHidden ? 'w-0' : 'w-56'
+        className={`flex h-full shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 print:hidden ${sidebarHidden ? 'w-0' : 'w-56'
           }`}
       >
         <div className="flex h-16 w-56 shrink-0 items-center justify-between border-b border-neutral-800 px-5">
@@ -146,8 +146,8 @@ export function AppShell({
         </div> */}
       </aside>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 print:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -223,7 +223,9 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-5">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto p-5 print:overflow-visible print:p-0">
+          {children}
+        </main>
       </div>
     </div>
   );

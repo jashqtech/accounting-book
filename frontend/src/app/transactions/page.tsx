@@ -5,9 +5,15 @@ import { AppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DatePicker } from '@/components/DatePicker';
 import { Loader } from '@/components/Loader';
+import { PrintReportHeader } from '@/components/PrintReportHeader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { fetchWithCache, getCached, invalidateCache, setCached } from '@/lib/cache';
+import {
+  downloadCsv,
+  resolveCompanyName,
+  sanitizeFileName,
+} from '@/lib/export';
 import {
   AccountOption,
   apiFetch,
@@ -674,12 +680,28 @@ export default function TransactionsPage() {
     }
   };
 
+  const companyName = resolveCompanyName(user, activeCompanyId);
+
   const handleExportCsv = () => {
+    const activeDate = todayDate || todayInputValue();
+    const statusLabel =
+      statusFilter === 'ALL' ? 'All (excl. Deleted)' : statusFilter;
+    const metaRows: Array<Array<string | number>> = [
+      ['Report', 'Transactions Report'],
+      ...(companyName ? [['Company', companyName]] : []),
+      ['Date', formatDisplayDate(activeDate)],
+      ['Status Filter', statusLabel],
+      ...(search.trim() ? [['Search', search.trim()]] : []),
+      ['Total Records', transactions.length],
+      [],
+    ];
     const header = [
       'Date',
       'Token Details',
       'Amount',
       'Currency',
+      'FX Rate',
+      'Amount (AED)',
       'Debit',
       'Debit Rate',
       'Debit Commission',
@@ -694,6 +716,10 @@ export default function TransactionsPage() {
       tx.token,
       formatAmount(tx.amount),
       tx.currency || BASE_CURRENCY,
+      formatFxRate(tx.exchangeRate || 1),
+      formatAmount(
+        Number(tx.convertedAmount) > 0 ? tx.convertedAmount : tx.amount,
+      ),
       tx.debitAccount.name,
       formatAmount(tx.debitRate),
       formatAmount(tx.debitCommission),
@@ -703,19 +729,11 @@ export default function TransactionsPage() {
       tx.remarks ?? '',
       tx.status,
     ]);
-    const csv = [header, ...rows]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-      )
-      .join('\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `transactions-${todayInputValue()}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(sanitizeFileName(`transactions-${activeDate}.csv`), [
+      ...metaRows,
+      header,
+      ...rows,
+    ]);
   };
 
   if (!user) {
@@ -731,8 +749,8 @@ export default function TransactionsPage() {
         resetForm();
       }}
     >
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="space-y-4 print:space-y-0">
+        <div className="flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-semibold text-neutral-900">
               Transactions
@@ -751,7 +769,7 @@ export default function TransactionsPage() {
         {/* Single-Line Transaction Entry Card */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm"
+          className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm print:hidden"
         >
           {error && (
             <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
@@ -1030,8 +1048,30 @@ export default function TransactionsPage() {
         </form>
 
         {/* Entries List Card */}
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          <PrintReportHeader
+            title="Transactions Report"
+            companyName={companyName}
+            meta={[
+              {
+                label: 'Date',
+                value: todayDate ? formatDisplayDate(todayDate) : '',
+              },
+              {
+                label: 'Status',
+                value:
+                  statusFilter === 'ALL'
+                    ? 'All (excl. Deleted)'
+                    : statusFilter,
+              },
+              ...(search.trim()
+                ? [{ label: 'Search', value: search.trim() }]
+                : []),
+              { label: 'Records', value: String(transactions.length) },
+            ]}
+          />
+
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -1047,6 +1087,14 @@ export default function TransactionsPage() {
                 className="cursor-pointer rounded-lg bg-neutral-800 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                disabled={transactions.length === 0}
+                className="cursor-pointer rounded-lg bg-neutral-700 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                PDF
               </button>
             </div>
 
@@ -1073,10 +1121,10 @@ export default function TransactionsPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto lg:overflow-x-visible">
-            <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13px] lg:min-w-0">
+          <div className="overflow-x-auto lg:overflow-x-visible print:overflow-visible">
+            <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13px] lg:min-w-0 print:min-w-0 print:text-[10px]">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600 print:text-[10px]">
                   <th className="w-[7.5%] px-2 py-2.5">Date</th>
                   <th className="w-[8.5%] px-2 py-2.5">Token</th>
                   <th className="w-[8%] px-2 py-2.5 text-right">
@@ -1096,7 +1144,7 @@ export default function TransactionsPage() {
                   <th className="w-[4.5%] px-2 py-2.5">Curr</th>
                   <th className="w-[4%] px-2 py-2.5 text-right">FX</th>
                   <th className="w-[7%] px-2 py-2.5">Status</th>
-                  <th className="w-[5.5%] px-2 py-2.5 text-right">Actions</th>
+                  <th className="w-[5.5%] px-2 py-2.5 text-right print:hidden">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
@@ -1127,7 +1175,7 @@ export default function TransactionsPage() {
                       </td>
                       <td
                         title={tx.token}
-                        className="truncate px-2 py-2.5 font-mono text-xs text-neutral-800"
+                        className="truncate px-2 py-2.5 font-mono text-xs text-neutral-800 print:whitespace-normal print:break-words"
                       >
                         {tx.token}
                       </td>
@@ -1140,7 +1188,7 @@ export default function TransactionsPage() {
                       </td>
                       <td
                         title={tx.debitAccount.name}
-                        className="truncate px-2 py-2.5 font-medium text-neutral-800"
+                        className="truncate px-2 py-2.5 font-medium text-neutral-800 print:whitespace-normal print:break-words"
                       >
                         {tx.debitAccount.name}
                       </td>
@@ -1152,7 +1200,7 @@ export default function TransactionsPage() {
                       </td>
                       <td
                         title={tx.creditAccount.name}
-                        className="truncate px-2 py-2.5 font-medium text-neutral-800"
+                        className="truncate px-2 py-2.5 font-medium text-neutral-800 print:whitespace-normal print:break-words"
                       >
                         {tx.creditAccount.name}
                       </td>
@@ -1164,7 +1212,7 @@ export default function TransactionsPage() {
                       </td>
                       <td
                         title={tx.remarks ?? ''}
-                        className="truncate px-2 py-2.5 text-neutral-600"
+                        className="truncate px-2 py-2.5 text-neutral-600 print:whitespace-normal print:break-words"
                       >
                         {tx.remarks ?? ''}
                       </td>
@@ -1197,7 +1245,7 @@ export default function TransactionsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-2 py-2.5 text-right print:hidden">
                         {tx.status === 'DELETED' ? (
                           <button
                             type="button"

@@ -4,9 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { DateRangePicker } from '@/components/DatePicker';
 import { Loader } from '@/components/Loader';
+import { PrintReportHeader } from '@/components/PrintReportHeader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
+import {
+  downloadCsv,
+  resolveCompanyName,
+  sanitizeFileName,
+} from '@/lib/export';
 import {
   AccountOption,
   apiFetch,
@@ -138,8 +144,31 @@ export default function LedgerReportPage() {
     };
   }, [activeCompanyId, selectedAccountId, accounts, fromDate, toDate, loadLedger]);
 
+  const companyName = resolveCompanyName(user, activeCompanyId);
+  const dateRangeLabel =
+    fromDate && toDate
+      ? fromDate === toDate
+        ? formatDisplayDate(fromDate)
+        : `${formatDisplayDate(fromDate)} – ${formatDisplayDate(toDate)}`
+      : fromDate
+        ? `From ${formatDisplayDate(fromDate)}`
+        : toDate
+          ? `Up to ${formatDisplayDate(toDate)}`
+          : 'All Dates';
+
   const handleExportCsv = () => {
     if (!ledger) return;
+    const metaRows: Array<Array<string | number>> = [
+      ['Report', 'Ledger Report'],
+      ...(companyName ? [['Company', companyName]] : []),
+      ['Account', `${ledger.account.name} (${ledger.account.code})`],
+      ['Date Range', dateRangeLabel],
+      [
+        'Total Balance',
+        `${formatAmount(ledger.totals.balance)} ${ledger.totals.balanceType}`,
+      ],
+      [],
+    ];
     const header = [
       'Tran Id',
       'Date',
@@ -185,19 +214,12 @@ export default function LedgerReportPage() {
       `${formatAmount(ledger.totals.balance)} ${ledger.totals.balanceType}`,
     ];
 
-    const csv = [header, openingRow, ...dataRows, totalRow]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-      )
-      .join('\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ledger-${ledger.account.name}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const dateSuffix =
+      fromDate || toDate ? `-${fromDate || 'start'}-to-${toDate || 'end'}` : '';
+    downloadCsv(
+      sanitizeFileName(`ledger-${ledger.account.name}${dateSuffix}.csv`),
+      [...metaRows, header, openingRow, ...dataRows, totalRow],
+    );
   };
 
   if (!user) return null;
@@ -214,22 +236,46 @@ export default function LedgerReportPage() {
         setError(null);
       }}
     >
-      <div className="space-y-5">
-        <div className="flex items-center justify-between">
+      <div className="space-y-5 print:space-y-0">
+        <div className="flex items-center justify-between print:hidden">
           <h2 className="text-xl font-semibold text-neutral-900">
             Ledger Report
           </h2>
         </div>
 
-        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          <PrintReportHeader
+            title="Ledger Report"
+            companyName={companyName}
+            meta={[
+              {
+                label: 'Account',
+                value: ledger
+                  ? `${ledger.account.name} (${ledger.account.code})`
+                  : '-',
+              },
+              { label: 'Date', value: dateRangeLabel },
+            ]}
+            summary={
+              ledger
+                ? {
+                    label: 'Total Balance',
+                    value: `${formatAmount(ledger.totals.balance)} ${ledger.totals.balanceType}`,
+                    tone:
+                      ledger.totals.balanceType === 'Dr' ? 'debit' : 'credit',
+                  }
+                : undefined
+            }
+          />
+
           {error && (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
               {error}
             </div>
           )}
 
           {/* Filters Bar */}
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 print:hidden">
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
@@ -330,8 +376,8 @@ export default function LedgerReportPage() {
           </div>
 
           {/* Ledger Table */}
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm print:text-[11px]">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
                   <th className="border-r border-neutral-200 px-3 py-2.5">

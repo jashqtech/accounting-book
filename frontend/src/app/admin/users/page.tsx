@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { Loader } from '@/components/Loader';
+import { PrintReportHeader } from '@/components/PrintReportHeader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
@@ -235,19 +236,24 @@ export default function AdminUsersPage() {
       activeCompanyId={activeCompanyId}
       onCompanyChange={(companyId) => setActiveCompanyId(companyId)}
     >
-      <div className="space-y-5">
-        <div className="flex items-center justify-between">
+      <div className="space-y-5 print:space-y-0">
+        <div className="flex items-center justify-between print:hidden">
           <h2 className="text-xl font-semibold text-neutral-900">Users</h2>
         </div>
 
-        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          <PrintReportHeader
+            title="Users"
+            meta={[{ label: 'Total Users', value: String(users.length) }]}
+          />
+
           {error && !userModalOpen && !companyModalOpen && (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
               {error}
             </div>
           )}
 
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
             <input
               type="text"
               value={search}
@@ -277,8 +283,8 @@ export default function AdminUsersPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full table-fixed border-collapse border border-neutral-200 text-left text-sm">
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full table-fixed border-collapse border border-neutral-200 text-left text-sm print:text-[11px]">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
                   <th className="w-40 border-r border-neutral-200 px-3 py-2.5">
@@ -296,7 +302,7 @@ export default function AdminUsersPage() {
                   <th className="w-24 border-r border-neutral-200 px-3 py-2.5">
                     Status
                   </th>
-                  <th className="w-16 px-2 py-2.5 text-center">Action</th>
+                  <th className="w-16 px-2 py-2.5 text-center print:hidden">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
@@ -353,7 +359,7 @@ export default function AdminUsersPage() {
                           {u.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2 text-center">
+                      <td className="whitespace-nowrap px-2 py-2 text-center print:hidden">
                         <button
                           type="button"
                           title="Edit user"

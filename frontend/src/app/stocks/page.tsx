@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { Loader } from '@/components/Loader';
+import { PrintReportHeader } from '@/components/PrintReportHeader';
 import { Select } from '@/components/Select';
 import { useAuthSession } from '@/hooks/useAuthSession';
 import { fetchWithCache, getCached, invalidateCache } from '@/lib/cache';
+import {
+  downloadCsv,
+  resolveCompanyName,
+  sanitizeFileName,
+} from '@/lib/export';
 import {
   apiFetch,
   CURRENCY_OPTIONS,
@@ -26,6 +32,19 @@ export default function StocksPage() {
   const [stocks, setStocks] = useState<StocksResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [todayLabel, setTodayLabel] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const label = new Date().toLocaleDateString('en-GB');
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setTodayLabel(label);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadStocks = useCallback(
     async (companyId: string, curr: string, force = false) => {
@@ -83,8 +102,25 @@ export default function StocksPage() {
   );
   const colCount = showCurrencyCol ? 8 : 7;
 
+  const companyName = resolveCompanyName(user, activeCompanyId);
+  const currencyLabel =
+    currency === 'ALL' ? 'All Currencies (AED Eq.)' : currency;
+
   const handleExportCsv = () => {
     if (!stocks || !stocks.ownAccount) return;
+    const exportDate = new Date().toLocaleDateString('en-GB');
+    const metaRows: Array<Array<string | number>> = [
+      ['Report', 'Stocks Report'],
+      ...(companyName ? [['Company', companyName]] : []),
+      ['Account', `${stocks.ownAccount.name} (${stocks.ownAccount.code})`],
+      ['Currency', currencyLabel],
+      ['Date', exportDate],
+      [
+        'Total Balance',
+        `${formatAmount(stocks.totals.balance)} ${stocks.totals.balanceType}`,
+      ],
+      [],
+    ];
     const header = [
       'Tran Id',
       'Date',
@@ -133,19 +169,10 @@ export default function StocksPage() {
       formatAmount(stocks.totals.drAmount),
       `${formatAmount(stocks.totals.balance)} ${stocks.totals.balanceType}`,
     ];
-    const csv = [header, ...openingRow, ...dataRows, totalRow]
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-      )
-      .join('\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `stocks-${stocks.ownAccount.name}-${currency}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      sanitizeFileName(`stocks-${stocks.ownAccount.name}-${currency}.csv`),
+      [...metaRows, header, ...openingRow, ...dataRows, totalRow],
+    );
   };
 
   if (!user) return null;
@@ -156,23 +183,52 @@ export default function StocksPage() {
       activeCompanyId={activeCompanyId}
       onCompanyChange={(companyId) => setActiveCompanyId(companyId)}
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-5 print:space-y-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-xl font-semibold text-neutral-900">Stocks</h2>
 
           </div>
         </div>
 
-        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          <PrintReportHeader
+            title="Stocks Report"
+            companyName={companyName}
+            meta={[
+              {
+                label: 'Account',
+                value: stocks?.ownAccount
+                  ? `${stocks.ownAccount.name} (${stocks.ownAccount.code})`
+                  : '-',
+              },
+              { label: 'Currency', value: currencyLabel },
+              { label: 'Date', value: todayLabel },
+            ]}
+            summary={
+              stocks?.ownAccount
+                ? {
+                    label: 'Total Balance',
+                    value: `${formatAmount(stocks.totals.balance)} ${stocks.totals.balanceType}`,
+                    tone:
+                      stocks.totals.balance === 0
+                        ? 'neutral'
+                        : stocks.totals.balanceType === 'Dr'
+                          ? 'debit'
+                          : 'credit',
+                  }
+                : undefined
+            }
+          />
+
           {error && (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
               {error}
             </div>
           )}
 
           {/* Filter Bar */}
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 print:hidden">
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-neutral-700">
@@ -240,8 +296,8 @@ export default function StocksPage() {
 
 
           {/* Ledger-style Stocks Table */}
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm">
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="min-w-full border-collapse border border-neutral-200 text-left text-sm print:text-[11px]">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-700">
                   <th className="border-r border-neutral-200 px-3 py-2.5">
