@@ -125,7 +125,11 @@ function matchesTransactionFilters(
   tx: TransactionRecord,
   statusFilter: StatusFilter,
   searchTerm: string,
+  dateFilter?: string,
 ): boolean {
+  if (dateFilter && tx.date.slice(0, 10) !== dateFilter) {
+    return false;
+  }
   if (statusFilter === 'ALL' && tx.status === 'DELETED') {
     return false;
   }
@@ -188,13 +192,16 @@ export default function TransactionsPage() {
   // Form fields
   const amountInputRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [todayDate, setTodayDate] = useState('');
   const [date, setDate] = useState('');
 
   useEffect(() => {
     let active = true;
+    const today = todayInputValue();
     Promise.resolve().then(() => {
       if (!active) return;
-      setDate((prev) => prev || todayInputValue());
+      setTodayDate(today);
+      setDate((prev) => prev || today);
     });
     return () => {
       active = false;
@@ -352,7 +359,8 @@ export default function TransactionsPage() {
       const force = options?.force ?? false;
       const silent = options?.silent ?? false;
       const trimmed = searchTerm.trim();
-      const cacheKey = `transactions:${companyId}:${status}:${trimmed}`;
+      const today = todayInputValue();
+      const cacheKey = `transactions:${companyId}:${today}:${status}:${trimmed}`;
       if (force) {
         invalidateCache(cacheKey);
       }
@@ -360,7 +368,7 @@ export default function TransactionsPage() {
         setLoadingList(true);
       }
       try {
-        const params = new URLSearchParams({ companyId });
+        const params = new URLSearchParams({ companyId, date: today });
         if (status !== 'ALL') params.set('status', status);
         if (trimmed) params.set('search', trimmed);
 
@@ -421,7 +429,8 @@ export default function TransactionsPage() {
   useEffect(() => {
     if (!activeCompanyId) return;
     const trimmed = search.trim();
-    const cacheKey = `transactions:${activeCompanyId}:${statusFilter}:${trimmed}`;
+    const today = todayInputValue();
+    const cacheKey = `transactions:${activeCompanyId}:${today}:${statusFilter}:${trimmed}`;
     const cached = getCached<TransactionRecord[]>(cacheKey, 60_000);
     if (cached) {
       Promise.resolve().then(() => {
@@ -487,6 +496,7 @@ export default function TransactionsPage() {
       formatSignedDotNumberFromValue(tx.creditCommission || '0'),
     );
     setRemarks(tx.remarks ?? '');
+    document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -533,7 +543,8 @@ export default function TransactionsPage() {
       };
 
       const trimmed = search.trim();
-      const currentCacheKey = `transactions:${activeCompanyId}:${statusFilter}:${trimmed}`;
+      const today = todayInputValue();
+      const currentCacheKey = `transactions:${activeCompanyId}:${today}:${statusFilter}:${trimmed}`;
 
       if (editingId) {
         const updatedTx = await apiFetch<TransactionRecord>(
@@ -547,11 +558,17 @@ export default function TransactionsPage() {
         invalidateCache(`ledger:${activeCompanyId}`);
         invalidateCache(`stocks:${activeCompanyId}`);
         setTransactions((prev) => {
-          const next = prev.map((t) => (t.id === updatedTx.id ? updatedTx : t));
+          const next = prev
+            .map((t) => (t.id === updatedTx.id ? updatedTx : t))
+            .filter((t) =>
+              matchesTransactionFilters(t, statusFilter, search, today),
+            );
           setCached(currentCacheKey, next);
           return next;
         });
-        highlightRow(updatedTx.id);
+        if (matchesTransactionFilters(updatedTx, statusFilter, search, today)) {
+          highlightRow(updatedTx.id);
+        }
       } else {
         const createdTx = await apiFetch<TransactionRecord>('/transactions', {
           method: 'POST',
@@ -563,7 +580,7 @@ export default function TransactionsPage() {
         invalidateCache(`transactions:${activeCompanyId}`);
         invalidateCache(`ledger:${activeCompanyId}`);
         invalidateCache(`stocks:${activeCompanyId}`);
-        if (matchesTransactionFilters(createdTx, statusFilter, search)) {
+        if (matchesTransactionFilters(createdTx, statusFilter, search, today)) {
           setTransactions((prev) => {
             const next = [createdTx, ...prev];
             setCached(currentCacheKey, next);
@@ -608,15 +625,18 @@ export default function TransactionsPage() {
     invalidateCache(`stocks:${activeCompanyId}`);
 
     const trimmed = search.trim();
-    const currentCacheKey = `transactions:${activeCompanyId}:${statusFilter}:${trimmed}`;
+    const today = todayInputValue();
+    const currentCacheKey = `transactions:${activeCompanyId}:${today}:${statusFilter}:${trimmed}`;
     setTransactions((prev) => {
       const mapped = prev
         .map((t) => (t.id === updatedTx.id ? updatedTx : t))
-        .filter((t) => matchesTransactionFilters(t, statusFilter, search));
+        .filter((t) =>
+          matchesTransactionFilters(t, statusFilter, search, today),
+        );
       setCached(currentCacheKey, mapped);
       return mapped;
     });
-    if (matchesTransactionFilters(updatedTx, statusFilter, search)) {
+    if (matchesTransactionFilters(updatedTx, statusFilter, search, today)) {
       highlightRow(updatedTx.id);
     }
 
@@ -713,9 +733,14 @@ export default function TransactionsPage() {
     >
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-neutral-900">
-            Transactions
-          </h2>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold text-neutral-900">
+              Transactions
+            </h2>
+            <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-600">
+              {todayDate ? `Today (${formatDisplayDate(todayDate)})` : 'Today'}
+            </span>
+          </div>
           {editingId && (
             <span className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white">
               Editing entry
@@ -1087,7 +1112,7 @@ export default function TransactionsPage() {
                       colSpan={14}
                       className="px-3 py-8 text-center text-sm text-neutral-500"
                     >
-                      No transactions found.
+                      No transactions found for today.
                     </td>
                   </tr>
                 ) : (

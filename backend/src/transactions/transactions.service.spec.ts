@@ -122,6 +122,44 @@ describe('TransactionsService - AED default & FX rate persistence', () => {
         findUnique: jest.fn(async ({ where }: { where: { id: string } }) => {
           return txStore.find((r) => r.id === where.id) ?? null;
         }),
+        findMany: jest.fn(
+          async ({
+            where,
+          }: {
+            where: {
+              companyId: string;
+              date?: { gte?: Date; lte?: Date };
+              status?: TransactionStatus | { not: TransactionStatus };
+            };
+          }) => {
+            return txStore
+              .filter((r) => {
+                if (r.companyId !== where.companyId) return false;
+                if (where.date?.gte && r.date < where.date.gte) return false;
+                if (where.date?.lte && r.date > where.date.lte) return false;
+                if (typeof where.status === 'string') {
+                  if (r.status !== where.status) return false;
+                } else if (where.status?.not && r.status === where.status.not) {
+                  return false;
+                }
+                return true;
+              })
+              .map((row) => ({
+                ...row,
+                debitAccount: {
+                  id: row.debitAccountId,
+                  code: '1',
+                  name: encryption.encrypt('Debit Acc')!,
+                },
+                creditAccount: {
+                  id: row.creditAccountId,
+                  code: '2',
+                  name: encryption.encrypt('Credit Acc')!,
+                },
+                createdBy: { id: 'user-1', username: 'admin' },
+              }));
+          },
+        ),
         update: jest.fn(
           async ({
             where,
@@ -242,5 +280,42 @@ describe('TransactionsService - AED default & FX rate persistence', () => {
       USD: 36,
       INR: 0.044,
     });
+  });
+
+  it('filters transactions by a specific date when date query is provided', async () => {
+    await service.create('user-1', {
+      companyId: 'comp-1',
+      date: '2026-12-27T00:00:00.000Z',
+      token: 'TKN-YESTERDAY',
+      amount: 100000,
+      debitAccountId: 'acc-1',
+      creditAccountId: 'acc-2',
+    });
+
+    await service.create('user-1', {
+      companyId: 'comp-1',
+      date: '2026-12-28T00:00:00.000Z',
+      token: 'TKN-TODAY',
+      amount: 200000,
+      debitAccountId: 'acc-1',
+      creditAccountId: 'acc-2',
+    });
+
+    const todayRows = await service.findAll(
+      'user-1',
+      'comp-1',
+      undefined,
+      undefined,
+      '2026-12-28',
+    );
+    expect(todayRows).toHaveLength(1);
+    expect(todayRows[0].token).toBe('TKN-TODAY');
+
+    const allRows = await service.findAll('user-1', 'comp-1');
+    expect(allRows).toHaveLength(2);
+
+    await expect(
+      service.findAll('user-1', 'comp-1', undefined, undefined, '2026-02-30'),
+    ).rejects.toThrow('Invalid date');
   });
 });

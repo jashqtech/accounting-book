@@ -106,10 +106,10 @@ export function AppShell({
   ];
 
   return (
-    <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
+    <div className="flex h-screen overflow-hidden bg-neutral-100 text-neutral-900">
       <aside
         aria-hidden={sidebarHidden}
-        className={`flex shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${sidebarHidden ? 'w-0' : 'w-56'
+        className={`flex h-full shrink-0 flex-col overflow-hidden bg-neutral-900 text-neutral-100 transition-all duration-200 ${sidebarHidden ? 'w-0' : 'w-56'
           }`}
       >
         <div className="flex h-16 w-56 shrink-0 items-center justify-between border-b border-neutral-800 px-5">
@@ -118,7 +118,7 @@ export function AppShell({
           </span>
         </div>
 
-        <nav className="w-56 flex-1 space-y-1 px-3 py-4">
+        <nav className="scrollbar-dark w-56 flex-1 space-y-1 overflow-y-auto px-3 py-4">
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
             Menu
           </p>
@@ -146,8 +146,8 @@ export function AppShell({
         </div> */}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -223,7 +223,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-5">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto p-5">{children}</main>
       </div>
     </div>
   );

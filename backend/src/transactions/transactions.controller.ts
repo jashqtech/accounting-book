@@ -27,12 +27,14 @@ export class TransactionsController {
     @Query('companyId') companyId: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('date') date?: string,
   ) {
     return this.transactionsService.findAll(
       req.user.sub,
       companyId,
       status,
       search,
+      date,
     );
   }
 

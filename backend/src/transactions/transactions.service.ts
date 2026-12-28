@@ -185,6 +185,7 @@ export class TransactionsService {
     companyId: string,
     status?: string,
     search?: string,
+    date?: string,
   ) {
     await this.companyAccess.assertCompanyAccess(userId, companyId);
 
@@ -196,11 +197,32 @@ export class TransactionsService {
         ? (normalizedStatus as TransactionStatus)
         : undefined;
 
+    let dateFilter: { gte: Date; lte: Date } | undefined;
+    if (date?.trim()) {
+      const trimmedDate = date.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
+        throw new BadRequestException(
+          'Invalid date format. Expected YYYY-MM-DD',
+        );
+      }
+      const start = new Date(`${trimmedDate}T00:00:00.000Z`);
+      const end = new Date(`${trimmedDate}T23:59:59.999Z`);
+      if (
+        Number.isNaN(start.getTime()) ||
+        Number.isNaN(end.getTime()) ||
+        start.toISOString().slice(0, 10) !== trimmedDate
+      ) {
+        throw new BadRequestException('Invalid date');
+      }
+      dateFilter = { gte: start, lte: end };
+    }
+
     const trimmedSearch = search?.trim().toLowerCase();
 
     const rows = await this.prisma.transaction.findMany({
       where: {
         companyId,
+        ...(dateFilter ? { date: dateFilter } : {}),
         ...(validStatus
           ? { status: validStatus }
           : { status: { not: TransactionStatus.DELETED } }),
