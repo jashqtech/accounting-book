@@ -66,8 +66,24 @@ function writeStoredFxRates(companyId: string, rates: Record<string, string>) {
   }
 }
 
+function toLocalIsoDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function todayInputValue(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalIsoDate(new Date());
+}
+
+function getTransactionDateKey(isoDate: string): string {
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(isoDate)) {
+    return isoDate.slice(0, 10);
+  }
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return isoDate.slice(0, 10);
+  return toLocalIsoDate(d);
 }
 
 function sanitizePositiveDecimalInput(raw: string): string {
@@ -133,7 +149,7 @@ function matchesTransactionFilters(
   searchTerm: string,
   dateFilter?: string,
 ): boolean {
-  if (dateFilter && tx.date.slice(0, 10) !== dateFilter) {
+  if (dateFilter && getTransactionDateKey(tx.date) !== dateFilter) {
     return false;
   }
   if (statusFilter === 'ALL' && tx.status === 'DELETED') {
@@ -380,7 +396,14 @@ export default function TransactionsPage() {
 
         const data = await fetchWithCache(
           cacheKey,
-          () => apiFetch<TransactionRecord[]>(`/transactions?${params.toString()}`),
+          async () => {
+            const rows = await apiFetch<TransactionRecord[]>(
+              `/transactions?${params.toString()}`,
+            );
+            return rows.filter((tx) =>
+              matchesTransactionFilters(tx, status, trimmed, today),
+            );
+          },
           60_000,
         );
         setTransactions((prev) =>

@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
 interface PrintMetaItem {
   label: string;
   value: string;
@@ -24,20 +22,6 @@ export function PrintReportHeader({
   meta = [],
   summary,
 }: PrintReportHeaderProps) {
-  const [printedOn, setPrintedOn] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    const label = new Date().toLocaleDateString('en-GB');
-    Promise.resolve().then(() => {
-      if (!active) return;
-      setPrintedOn(label);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const summaryColor =
     summary?.tone === 'debit'
       ? 'text-red-700'
