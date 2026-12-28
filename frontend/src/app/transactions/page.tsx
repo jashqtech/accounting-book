@@ -1035,11 +1035,10 @@ export default function TransactionsPage() {
                       key={tab}
                       type="button"
                       onClick={() => setStatusFilter(tab)}
-                      className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
-                        active
+                      className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${active
                           ? 'bg-neutral-900 text-white shadow-sm'
                           : 'text-neutral-600 hover:text-neutral-950'
-                      }`}
+                        }`}
                     >
                       {label}
                     </button>
@@ -1095,9 +1094,8 @@ export default function TransactionsPage() {
                   transactions.map((tx) => (
                     <tr
                       key={tx.id}
-                      className={`hover:bg-neutral-50/80 ${
-                        animatedTxId === tx.id ? 'animate-row-enter' : ''
-                      }`}
+                      className={`hover:bg-neutral-50/80 ${animatedTxId === tx.id ? 'animate-row-enter' : ''
+                        }`}
                     >
                       <td className="whitespace-nowrap px-2 py-2.5 font-medium text-neutral-900">
                         {formatDisplayDate(tx.date)}
@@ -1165,11 +1163,10 @@ export default function TransactionsPage() {
                           </button>
                         ) : (
                           <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              tx.status === 'APPROVED'
+                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${tx.status === 'APPROVED'
                                 ? 'bg-emerald-100 text-emerald-700'
                                 : 'bg-red-100 text-red-700'
-                            }`}
+                              }`}
                           >
                             {tx.status}
                           </span>
